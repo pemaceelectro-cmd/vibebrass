@@ -1,6 +1,6 @@
 """Writes the presets of the instruments from their definitions here."""
 from vibebrass.model.bore import Bore
-from vibebrass.model.instrument import Instrument, Lips, SlideInstrument
+from vibebrass.model.instrument import HornInstrument, Instrument, Lips, SlideInstrument
 from vibebrass.presets import instruments, library
 
 # Cup, leadpipe, tube and bell: fitted so that the resonances 2 to 10 make a harmonic series, starting from usual sizes (tools/tune_bore.py).
@@ -23,11 +23,21 @@ BASS = SlideInstrument(
          tube_radius=7.14e-3, tube_length=1.3767 + 0.15, bell_length=1.0661, bell_radius=0.1207, bell_flare=0.75),
     Lips(width=0.020), open_note=34, lowest=34, highest=70, slide_use=0.8, levels_db=(83.0, 89.0, 95.0, 101.0, 107.0), second_valve=4.0)
 
+# Double horn: both sides fitted together, with the hand in the bell, from usual sizes. The hand that stops it was fitted so that each harmonic
+# of the F side comes a semitone higher.
+HORN = HornInstrument(
+    "horn_double", "Double horn in F and B flat",
+    Bore(cup_volume=2.62e-6, throat_radius=2.3e-3, throat_length=8e-3, backbore_length=0.0601, entry_radius=4.3e-3, leadpipe_length=0.4858,
+         tube_radius=6e-3, tube_length=0.7603 + 0.09, bell_length=1.5106, bell_radius=0.155, bell_flare=0.831),
+    Lips(mass=5.9, quality=16.0, width=0.014, mass_slope=1.35), open_note=34, lowest=35, highest=77, levels_db=(80.0, 86.0, 92.0, 98.5, 106.0),
+    long_tube=0.9824 + 0.09)
+
 PROVENANCE = "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model"
 DOCUMENTS = (
     instruments.document(TRUMPET, PROVENANCE, "Three valves. Notes as they sound."),
     instruments.document(TENOR, PROVENANCE, "Slide, and a thumb valve that lowers by a fourth."),
-    instruments.document(BASS, PROVENANCE, "Slide, and two thumb valves: F, G flat, and D with both."))
+    instruments.document(BASS, PROVENANCE, "Slide, and two thumb valves: F, G flat, and D with both."),
+    instruments.document(HORN, PROVENANCE, "Three valves and a thumb valve between the F and B flat sides, right hand in the bell. Notes as they sound."))
 
 if __name__ == "__main__":
     for doc in DOCUMENTS:

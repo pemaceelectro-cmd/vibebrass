@@ -1,9 +1,10 @@
 # How the instruments work
 
 All figures were measured on this code on 2026-12-30, on a cloud machine with 4 cores. The lips and the levels
-were set by measurement; the trumpet was then listened to and its slurs corrected. Nobody had listened to the trombones when this was written.
+were set by measurement; the trumpet was then listened to and its slurs corrected. The staccatos of the trombones were corrected in the same way.
+Nobody had listened to the horn when this was written.
 
-The figures are those of the trumpet. [What is different in a trombone](#trombones) is at the end.
+The figures are those of the trumpet. What is different in [a trombone](#trombones) and in [a horn](#double-horn) is at the end.
 
 ## Model
 
@@ -100,10 +101,31 @@ A tenor with one thumb valve (F) and a bass with two (F, G flat, and D with both
 - **Noise.** The slide makes a soft breeze that follows its speed, 34 dB at 1 m; the valves knock.
 - **Load.** About 4 % of a core for one player, without the room.
 
+## Double horn
+
+Three valves and a thumb valve between the F and B flat sides (`HornInstrument` in `model/instrument.py`), and a right hand in the bell.
+
+- **Bore.** Both sides share the mouthpiece, leadpipe and bell; the F side has 1.07 m more tube. They were fitted together, with the hand in the bell: the resonances
+  2 to 12 of both were then within 15 cents of their harmonic series. The dimensions are plausible ones, not measured.
+- **Sides.** The usual fingerings: B flat side from C sharp 4 up (written A flat) and from F sharp 2 to B flat 2, F side elsewhere. The 5th and 10th harmonics of the B flat side are avoided.
+- **Hand.** It narrows the bell 12 cm from its end, to a radius of 38 mm when open and 7 mm when stopped (`Hand` in `model/bore.py`). The series of the stopped bell then lies a
+  semitone above that of the open one, within 50 cents from the 4th to the 10th harmonic: this was not imposed on the notes, only sought in the size of the leak. Stopped notes
+  (`Note.stopped`) are therefore fingered a semitone lower, on the F side, as players do. They go from F3 to C5, 10 dB softer than the open ones, for more breath
+  (up to 10 kPa), and their spectrum is centred twice as high, with a bump around 2 kHz. Others are refused.
+- **Lips.** Heavier for the low notes and lighter for the high ones than on the other instruments (`mass_slope`), and with less loss. The high harmonics are a semitone
+  apart or little more, and the lips must be set more precisely to find them.
+- **Calibration.** B1 to F5 open and F3 to C5 stopped, pp to ff, within 2 cents and 0.5 dB. Pressures of the open notes from 0.6 to 7 kPa. It takes one minute. Some high notes do not
+  come by themselves when the lips rise to them: a slur needs the buzz of the lips, as below.
+- **Attacks.** Time to 70 % of the level: 50 ms in the middle case, 0.12 s at most.
+- **Slurs.** All those tested reach the note. Lengths glide or fade according to the case (`HORN_LEAPS` in `performance/player.py`). In a slurred scale of two octaves, over 24
+  performances, no pulse stands out by more than 3.5 dB and no hole lasts more than 50 ms. The weak point is between A flat 2 and D3, where the level can stay low for 0.1 to 0.2 s,
+  and wide slurs up at a loud level, where a pulse can stand out by 6 dB.
+- **Place.** The bell points away from the listener: `in_room(..., backward=True)` sends a duller sound to the direct path. How much duller is an assumption.
+
 ## Missing
 
 - Pedal notes of the trombones.
 
-- The horn, the tuba, the mutes, flutter tonguing, falls and doits, ensembles, scores, the editor, the plug-in.
+- The tuba, the mutes (that of the horn too), flutter tonguing, falls and doits, ensembles, scores, the editor, the plug-in.
 - The noise of the breath taken between phrases.
 - An ear: brightness, attacks, noises and levels have to be judged by listening.

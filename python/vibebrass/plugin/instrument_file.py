@@ -26,8 +26,11 @@ def entries(doc, instrument, calibration):
     rows = range(len(instrument.ways))
     out["notes/fingering"] = np.array([way[1:] for way in instrument.ways])
     out["notes/frequency"] = np.array([[instrument.frequency(instrument.ways[r][0], e, r) for e in (0.0, 1.0)] for r in rows])
-    if instrument.kind == "slide":
+    if instrument.kind != "valved":
         out["notes/note"] = np.array([way[0] for way in instrument.ways])
+    if instrument.kind == "horn":
+        out["notes/stopped"] = np.array([instrument.stopped(way[2]) for way in instrument.ways]).astype(int)
+    if instrument.kind == "slide":
         out["notes/slide"] = np.array([instrument.slide(r) for r in rows])
         out["notes/beyond"] = np.array([instrument.beyond(r) for r in rows])
         out["air/valves"] = np.array([[v in instrument.pressed(r) for v in (1, 2)] for r in range(len(instrument.routes))]).astype(int)

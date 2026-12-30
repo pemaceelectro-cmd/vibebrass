@@ -14,7 +14,7 @@ from vibebrass.plugin import container, instrument_file
 from vibebrass.presets.library import Library
 
 ROOT = Path(__file__).resolve().parents[2]
-TRUMPET, TENOR, BASS = (instrument_file.read(container.FOLDER / f"{n}.vbinst")[1:] for n in ("trumpet_bb", "trombone_tenor", "trombone_bass"))
+TRUMPET, TENOR, BASS, HORN = (instrument_file.read(container.FOLDER / f"{n}.vbinst")[1:] for n in ("trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double"))
 
 
 def tune(text, beat, layer=2.0, articulation="normal", start=0.0):
@@ -38,7 +38,7 @@ def play(notes, style=Style(), on=TRUMPET, **kw):
 def hall(x, room="chamber_hall", on=TRUMPET):
     space = ROOMS[room]
     return in_room(space, Library().build(Library().load("microphones", "chamber_ortf" if room == "chamber_hall" else "hall_ortf")),
-                   (space.width / 2, 0.3 * space.length), [(x, on[0].bore.bell_radius, (0.0, -1.5))])
+                   (space.width / 2, 0.3 * space.length), [(x, on[0].bore.bell_radius, (0.0, -1.5))], backward=on is HORN)
 
 
 def chromatic(on=TRUMPET):
@@ -147,7 +147,43 @@ TROMBONES = {"tenor_01_chromatic_scale": lambda: chromatic(TENOR), "tenor_02_cre
              "tenor_03_articulations": lambda: articulations(TENOR, 12), "tenor_04_slurs": lambda: slurs(TENOR, 12), "tenor_05_glissandos": glissandos,
              "tenor_06_amazing_grace_concert_hall": grace, "tenor_07_saints_chamber_hall": saints,
              "bass_01_chromatic_scale": lambda: chromatic(BASS), "bass_02_mountain_king_chamber_hall": mountain_king, "bass_03_glissandos": bass_glissandos}
-ALL = {f"trumpet_{n}": f for n, f in SAMPLES.items()} | {f"trombone_{n}": f for n, f in TROMBONES.items()}
+
+
+def hand():
+    """Open, then stopped, with the articulations; then notes that go from one to the other."""
+    notes, t = [], 0.0
+    for name in ("tenuto", "staccato", "legato"):
+        for stopped in (False, True):
+            more, t = tune("58:1 60:1 62:1 65:1 63:1 62:1 60:1 58:2 0:1", 0.36, 2.5, name, t)
+            notes += [replace(n, stopped=stopped) for n in more]
+    more, t = tune("65:1 65:1 65:1 65:1 60:1 60:1 60:1 60:2 0:1", 0.4, 2.5, "tenuto", t)
+    return play(notes + [replace(n, stopped=k % 2 == 1) for k, n in enumerate(more)], on=HORN)
+
+
+def largo():
+    """Dvořák, theme of the Largo of the ninth symphony, 1893: slurred, soft."""
+    a = "65:.75 68:.25:tenuto 68:1 65:.75 63:.25 61:1 "
+    text = a + "63:.5 65:.5 68:.5 65:.5 63:1.8 0:.2 " + a + "63:.5 65:.5 63:.75 61:.25:tenuto 61:1.8 0:.2 " + \
+        "70:.5 73:.5:tenuto 73:1 72:.5 68:.5 70:1 70:.5 73:.5 72:.5 68:.5 70:1.8 0:.2 " + a + "63:.5 65:.5 63:.75 61:.25:tenuto 61:3"
+    return hall(play(tune(text, 1.05, 1.5, "legato")[0], on=HORN), "concert_hall", HORN)
+
+
+def hunt():
+    """An original call on the harmonics of the F side, loud, each line answered by its echo, stopped by the hand."""
+    lines = ("53:2 53:1 57:2 57:1 60:2 57:1 60:3 0:1", "60:2 60:1 65:2 60:1 57:1 60:1 57:1 53:3 0:1", "65:1 65:1 65:1 69:2 65:1 67:2 60:1 65:4 0:2")
+    notes, t = [], 0.0
+    for line in lines:
+        more, t = tune(line, 0.2, 3.6, "normal", t)
+        echo, t = tune(line, 0.2, 3.0, "normal", t)
+        notes += more + [replace(n, stopped=True) for n in echo]
+    return hall(play(notes, on=HORN), on=HORN)
+
+
+HORNS = {"01_chromatic_scale": lambda: chromatic(HORN), "02_crescendo_decrescendo": lambda: dynamics(HORN, (41, 48, 57, 65, 72)),
+         "03_articulations": lambda: articulations(HORN, 7), "04_slurs": lambda: slurs(HORN, 10), "05_open_and_stopped": hand,
+         "06_largo_concert_hall": largo, "07_hunting_call_with_stopped_echo_chamber_hall": hunt}
+ALL = {f"trumpet_{n}": f for n, f in SAMPLES.items()} | {f"trombone_{n}": f for n, f in TROMBONES.items()} | \
+    {f"horn_{n}": f for n, f in HORNS.items()}
 
 if __name__ == "__main__":
     ask = argparse.ArgumentParser(description=__doc__)
