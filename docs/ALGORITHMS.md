@@ -220,10 +220,26 @@ The single players and their samples are the same as before.
 - **Load.** Eight horns take 50 % of a core, and the room 6 %.
 - **Not computed.** Players do not hide each other, nor hear each other: nobody follows a leader.
 
+## Calibration on demand
+
+`calibration/bank.py` calibrates only the notes that are asked for, with the mutes that are asked for, and keeps what it finds under a digest of the engine and of the values that a calibration depends on.
+A change of one mute leaves the open notes and the other mutes as they are. The instruments of `instruments/*.vbinst` are read, not computed.
+
+## Playing live
+
+`live/player.py` uses the rules and the numbers of `performance/player.py`, 5 ms at a time at most, without knowing what comes next. Against it, over the range of the trumpet, the tenor trombone, the horn and the tuba:
+
+- held notes are within 35 cents, and the slurs of 1 to 12 semitones all arrive on their note;
+- the dip of a slur is close to that of the reference: in the middle case 0.3 dB (0.4 in the reference) for the trumpet, 1.2 (1.1) for the horn, 3.5 (1.8) for the tenor trombone and 4.9 (4.9) for the tuba.
+  The deepest are those of the low notes, 15 to 18 dB, in both.
+
+It departs from it where the future is missing: the tongue stops a note for 15 ms before the next one, a staccato lasts 0.13 s and a staccatissimo 0.07 s or the time to speak, and a release begins with the key.
+Two lengths of tube that fade into each other cannot be joined by a third: a faster note waits for the end of the fade, 60 ms at most. With blocks of 256 samples at 48 kHz, the load is 10 to 20 % of a core, and 25 to 38 % for the tuba.
+
 ## Missing
 
 - Pedal notes of the trombones.
 
-- The harmon with its stem, growl, scores, the editor, the plug-in.
+- The harmon with its stem, growl, scores, the plug-in. An ensemble played live.
 - The noise of the breath taken between phrases.
 - An ear: brightness, attacks, noises and levels have to be judged by listening.

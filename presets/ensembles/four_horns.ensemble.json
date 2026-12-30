@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "type": "ensemble",
+  "id": "four_horns",
+  "name": "Four horns",
+  "description": "In a square.",
+  "provenance": "Own arrangement of the instruments of VibeBrass",
+  "references": {
+    "microphones": "chamber_ortf"
+  },
+  "parameters": {
+    "musicians": [
+      {
+        "name": "Horn 1",
+        "instrument": "horn_double",
+        "channel": 1,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      },
+      {
+        "name": "Horn 2",
+        "instrument": "horn_double",
+        "channel": 2,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      },
+      {
+        "name": "Horn 3",
+        "instrument": "horn_double",
+        "channel": 3,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      },
+      {
+        "name": "Horn 4",
+        "instrument": "horn_double",
+        "channel": 4,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      }
+    ],
+    "layout": {
+      "kind": "square",
+      "spacing_m": 1.3
+    },
+    "playing": {
+      "unison": false,
+      "human": 1.0,
+      "seed": 1
+    },
+    "room": {
+      "space": "chamber_hall",
+      "size_m": [
+        12.3,
+        22.9,
+        10.2
+      ],
+      "walls": "gypsum_board",
+      "ceiling": "plaster",
+      "floor": "audience_and_stage",
+      "scattering": 0.2,
+      "conductor_m": [
+        6.15,
+        6.87
+      ]
+    }
+  }
+}

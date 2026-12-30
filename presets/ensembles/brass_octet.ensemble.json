@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "type": "ensemble",
+  "id": "brass_octet",
+  "name": "Eight brass players",
+  "description": "In two rows. The channels go from the highest part to the lowest.",
+  "provenance": "Own arrangement of the instruments of VibeBrass",
+  "references": {
+    "microphones": "hall_ortf"
+  },
+  "parameters": {
+    "musicians": [
+      {
+        "name": "Trumpet 1",
+        "instrument": "trumpet_bb",
+        "channel": 1,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      },
+      {
+        "name": "Trumpet 2",
+        "instrument": "trumpet_bb",
+        "channel": 2,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      },
+      {
+        "name": "Trumpet 3",
+        "instrument": "trumpet_bb",
+        "channel": 3,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      },
+      {
+        "name": "Horn 1",
+        "instrument": "horn_double",
+        "channel": 4,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      },
+      {
+        "name": "Trombone 1",
+        "instrument": "trombone_tenor",
+        "channel": 6,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      },
+      {
+        "name": "Trombone 2",
+        "instrument": "trombone_bass",
+        "channel": 7,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      },
+      {
+        "name": "Tuba",
+        "instrument": "tuba_bb",
+        "channel": 8,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      },
+      {
+        "name": "Horn 2",
+        "instrument": "horn_double",
+        "channel": 5,
+        "level_db": 0.0,
+        "style": {
+          "equal": 0.5,
+          "tuning": 0.0,
+          "brightness": 0.0,
+          "automatic_vibrato": false,
+          "vibrato_cents": 0.0,
+          "vibrato_hz": 5.2,
+          "breath_noise": 1.0,
+          "valve_noise_db": 0.0
+        }
+      }
+    ],
+    "layout": {
+      "kind": "two_rows",
+      "spacing_m": 1.4
+    },
+    "playing": {
+      "unison": false,
+      "human": 1.0,
+      "seed": 1
+    },
+    "room": {
+      "space": "concert_hall",
+      "size_m": [
+        19.1,
+        48.9,
+        17.75
+      ],
+      "walls": "hall_walls",
+      "ceiling": "plaster",
+      "floor": "seated_audience",
+      "scattering": 0.2,
+      "conductor_m": [
+        9.55,
+        14.67
+      ]
+    }
+  }
+}

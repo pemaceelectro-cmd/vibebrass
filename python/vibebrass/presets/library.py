@@ -8,12 +8,12 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import instruments, microphones
-from .fields import PresetError
+from . import ensembles, instruments, microphones
+from .fields import PresetError, get
 
 FACTORY = Path(__file__).resolve().parents[3] / "presets"
-FOLDERS = {"instrument": "instruments", "microphones": "microphones"}
-VERSIONS = {"instrument": (1,), "microphones": (1,)}
+FOLDERS = {"instrument": "instruments", "ensemble": "ensembles", "microphones": "microphones"}
+VERSIONS = {"instrument": (1,), "ensemble": (1,), "microphones": (1,)}
 LARGEST = 20e6               # bytes, no preset comes near
 
 
@@ -37,7 +37,7 @@ def parse(text):
 
 def check_envelope(doc):
     if not isinstance(doc, dict) or doc.get("type") not in FOLDERS:
-        raise PresetError("not an instrument or microphone preset")
+        raise PresetError("not an instrument, ensemble or microphone preset")
     if doc.get("schema_version") not in VERSIONS[doc["type"]]:
         raise PresetError(f"schema version {doc.get('schema_version')} is not supported: this file may come from a newer VibeBrass")
     for key in ("id", "name"):
@@ -123,6 +123,11 @@ class Library:
             raise PresetError(f"the {type_} preset {id_} is missing")
         return copy.deepcopy(self._docs[type_, id_])
 
+    def find(self, type_, id_, changed=()):
+        """A copy of the one in `changed`, else of the saved one."""
+        mine = next((d for d in changed if (d["type"], d["id"]) == (type_, id_)), None)
+        return copy.deepcopy(mine) if mine else self.load(type_, id_)
+
     def is_factory(self, type_, id_):
         entry = self.entries[type_].get(id_)
         return bool(entry and entry.factory)
@@ -147,6 +152,52 @@ class Library:
         self._docs[type_, id_] = doc
         return path
 
-    def build(self, doc):
-        """The object of the engine; PresetError if the preset cannot be used."""
+    def build(self, doc, changed=()):
+        """The object of the engine, or the `Scene` of an ensemble; PresetError if the preset cannot be used."""
+        if doc["type"] == "ensemble":
+            return self.scene(doc, changed)
         return {"instrument": instruments, "microphones": microphones}[doc["type"]].build(doc)
+
+    def scene(self, doc, changed=()):
+        """`ensembles.Scene`: musicians, room, seats and microphones, without a sound. changed: presets to use instead of the saved ones."""
+        made = {id_: instruments.build(self.find("instrument", id_, changed)) for id_ in ensembles.instruments_of(doc)}
+        return ensembles.build(doc, made, microphones.build(self.find("microphones", ensembles.microphones_of(doc), changed)))
+
+    # One file to give a preset to someone, with all that it needs.
+    def bundle(self, doc):
+        """An ensemble with its instruments and microphones. The others need nothing."""
+        doc = copy.deepcopy(doc)
+        if doc["type"] == "ensemble":
+            doc["embedded"] = [*(self.load("instrument", id_) for id_ in ensembles.instruments_of(doc)), self.load("microphones", ensembles.microphones_of(doc))]
+        return doc
+
+    def unpack(self, doc):
+        """The preset of such a file. What it needs is saved when the library does not have it; a different preset with the same id gets a new one."""
+        doc = copy.deepcopy(doc)
+        parts = doc.pop("embedded", [])
+        if not isinstance(parts, list):
+            raise PresetError("what this file holds is not a list of presets")
+        parts = [check_envelope(part) for part in parts]
+        if any(part["type"] == "ensemble" for part in parts) or parts and doc["type"] != "ensemble":
+            raise PresetError("only an ensemble holds other presets: instruments and microphones")
+        for part in parts:                   # all are checked before any is written
+            self.build(part)
+        self.build(self._renamed(doc, {}), parts)
+        names = {}
+        for part in parts:
+            type_, id_ = part["type"], part["id"]
+            if self._docs.get((type_, id_)) == part:
+                continue
+            if (type_, id_) in self._docs:
+                names[type_, id_] = part["id"] = self.free_id(type_, id_)
+            self.save(part)
+        return self._renamed(doc, names)
+
+    @staticmethod
+    def _renamed(doc, names):
+        """The same ensemble, with the new ids of what it needs."""
+        for row in get(doc, ("parameters", "musicians"), []) if doc["type"] == "ensemble" else ():
+            row["instrument"] = names.get(("instrument", row["instrument"]), row["instrument"])
+        for type_, id_ in doc.get("references", {}).items():
+            doc["references"][type_] = names.get((type_, id_), id_)
+        return doc

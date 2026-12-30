@@ -5,16 +5,31 @@ Brass instruments computed, not sampled: lips, mouthpiece, tube and bell, simula
 This is the reference engine, in Python with Numba. **So far it plays a trumpet in B flat, a tenor trombone and a bass
 trombone, with the glissando of their slide, a double horn, open or stopped by hand,
 and a contrabass tuba in B flat, with their mutes: straight, cup, harmon and plunger. Notes can be scooped, ripped,
-fall or rise at their end, and flutter. Up to eight of these players make an ensemble, in a line, a square, an arc or two rows.** Scores, the editor and the plug-in come next.
+fall or rise at their end, and flutter. Up to eight of these players make an ensemble, in a line, a square, an arc or two rows.** An editor shows and changes all of it, and plays it live. Scores and the plug-in come next.
+
+![The instrument editor, with the bore of a trumpet, its resonances and its intonation](docs/images/editor_instrument.png)
+
+| | |
+|---|---|
+| ![The ensemble editor, with a brass quintet](docs/images/editor_ensemble.png) | ![The Play tab, with its controls, articulations and mutes](docs/images/editor_play.png) |
 
 ## Get started
 
 Python 3.10 or newer.
 
+| | Install | Start |
+|---|---|---|
+| Windows | `install.bat` | `launch.bat` |
+| Linux | `./install.sh` | `./launch.sh` |
+
+Launching installs first if needed. The first start compiles the engine, which takes a little longer. [How to use the editor](docs/EDITOR.md).
+
+### Without the editor
+
 ```
 python -m venv .venv
 .venv\Scripts\activate            (Windows; on Linux: . .venv/bin/activate)
-pip install -e "python[dev]"
+pip install -e "python[dev,gui]"
 python python/tools/render_samples.py out
 ```
 
@@ -57,14 +72,15 @@ wav.write("horns.wav", played.in_room(room, microphones, (room.width / 2, 0.3 * 
 |---|---|
 | `render_samples.py [folder] [--only trombone]` | The listening samples |
 | `export_instrument.py trumpet_bb` | Calibrates every note of a preset, and writes `instruments/*.vbinst`. Run it after a change of the preset or of the engine. From two minutes for the trumpet to ten or more for a trombone. `--keep` calibrates the mutes only |
-| `build_presets.py` | Writes the instrument presets from their definitions |
+| `build_presets.py` | Writes the presets of the instruments and of the ensembles from their definitions |
 | `tune_bore.py trumpet_bb` | Fits the bore to a harmonic series |
 | `measure_load.py` | Load of the engine |
 
-Tests: `python -m pytest tests`.
+Tests: `python -m pytest tests`; those of the editor need a display (`xvfb-run` without one).
 
 ## Documentation
 
+- [The editor](docs/EDITOR.md)
 - [How it works, what was measured, what is missing](docs/ALGORITHMS.md)
 - [Instrument file](docs/INSTRUMENT_FILE.md)
 

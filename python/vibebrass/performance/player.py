@@ -224,13 +224,17 @@ def _wander(rng, n, hz):
     return x[k] + _smooth(t - k) * (x[k + 1] - x[k])
 
 
-def shelf(x, gain_db, corner=SHELF_HZ, fs=FS):
-    """First-order filter: 0 dB at low frequency, gain_db above the corner."""
+def shelf_filter(gain_db, corner=SHELF_HZ, fs=FS):
+    """(b, a) of a first-order filter: 0 dB at low frequency, gain_db above the corner."""
     g, k = 10 ** (gain_db / 40), np.tan(np.pi * corner / fs)
     # Zero at corner / g and pole at corner * g, so that the middle of the slope stays at the corner.
     zero, pole = k / g, k * g
     b = np.array([1 + zero, zero - 1]) * g * g
-    return lfilter(b / (1 + pole), [1, (pole - 1) / (1 + pole)], x)
+    return b / (1 + pole), np.array([1, (pole - 1) / (1 + pole)])
+
+
+def shelf(x, gain_db, corner=SHELF_HZ, fs=FS):
+    return lfilter(*shelf_filter(gain_db, corner, fs), x)
 
 
 @dataclass(frozen=True)
@@ -444,6 +448,42 @@ class Player:
         opening = np.convolve(np.pad(opening, (n // 2, n - 1 - n // 2), "edge"), np.ones(n) / n, "valid")        # no corners
         return np.clip(opening, 0, 1) * (len(self.instrument.mutes["plunger"].openings) - 1)
 
+    def _change(self, row, note, before):
+        """How the lips and the tube go to a note under a slur: (on the same harmonic, `Leap`, whether the length glides, whether the breath eases as
+        for a leap, m by which the slide moves, s for the tube when its length glides or when the slide moves). before: (row, note), or None."""
+        i, style = self.instrument, self.style
+        leap = Leap(style.slur_buzz, style.leap_ease, style.valve, style.slur)
+        if before is None:
+            return False, leap, False, False, 0.0, style.slide_time if i.kind == "slide" else style.glide
+        _, harmonic, drop = i.ways[row]
+        _, held, was = i.ways[before[0]]
+        rises, gliding = note.pitch > before[1].pitch, False
+        # A tube that gets longer by a valve glides too, since the two lengths heard at once cancel. One that gets shorter would swell: it fades.
+        same = harmonic == held and i.stopped(drop) == i.stopped(was) and (
+            i.kind == "valved" or i.pressed(drop) == i.pressed(was) or not rises or i.kind == "horn" and harmonic > 2)
+        leaps = MUTED_HORN_LEAPS if i.kind == "horn" and note.mute else LEAPS.get(i.kind, {})
+        if leaps:
+            near = "step " if abs(note.pitch - before[1].pitch) <= STEP else ""
+            leap = leaps["valve" if harmonic == held else near + ("up" if harmonic > held else "down")]
+            if i.kind == "horn" and leap is leaps["step down"] and harmonic > 3:
+                leap, gliding = leaps["glide down"], True
+        eased = same and rises and i.kind == "horn"
+        if eased:
+            leap = leaps["glide"]
+        if i.kind == "tuba" and same:                       # valves that lengthen the tube: a slow glide, without the buzz
+            eased, leap = True, TUBA_LEAPS["glide"]
+        if i.kind == "horn" and i.stopped(was) and not same:
+            gliding = False
+            leap = HORN_LEAPS["opened" if not i.stopped(drop) else "stopped up" if rises else "stopped down"]
+        travel = abs(i.slide(row) - i.slide(before[0])) if i.kind == "slide" else 0.0
+        return same, leap, gliding, eased, travel, leap.tube if eased else style.slide_time + style.slide_pace * travel if i.kind == "slide" else style.glide
+
+    def _slur_buzz(self, row, note, leap, same, help_):
+        """(share, s) of the buzz of the lips on the new note of a slur."""
+        i = self.instrument
+        return 0.0 if same else help_ * leap.buzz * (1 + leap.louder * (note.layer - 2)), \
+            max(SLUR_BUZZ_TIME, PERIODS / i.frequency(note.pitch) if i.kind in LEAPS else 0.0)
+
     def controls(self, notes, breath=None, wheel=None, tail=0.5, hand=None):
         """(controls, route, refused notes, [Move]).
 
@@ -486,29 +526,10 @@ class Player:
             place = plunger[here] if s.note.mute == "plunger" else 0.0
             bend, tubes, other, lost, helped = self._bend(s, ways[k], t[here])
             pressure, own, opening, mass, delay = self._targets(ways[k], layer - lost, cents[here], place, bend, tubes[0])
-            _, harmonic, drop = i.ways[ways[k]]
-            _, held, was = i.ways[ways[k - 1]]
-            rises = k > 0 and s.note.pitch > line[k - 1].note.pitch
-            # A tube that gets longer by a valve glides too, since the two lengths heard at once cancel. One that gets shorter would swell: it fades.
-            same = k > 0 and harmonic == held and i.stopped(drop) == i.stopped(was) and (
-                i.kind == "valved" or i.pressed(drop) == i.pressed(was) or not rises or i.kind == "horn" and harmonic > 2)
-            leap, gliding = Leap(style.slur_buzz, style.leap_ease, style.valve, style.slur), False
-            leaps = MUTED_HORN_LEAPS if i.kind == "horn" and s.note.mute else LEAPS.get(i.kind, {})
-            if leaps and k:
-                near = "step " if abs(s.note.pitch - line[k - 1].note.pitch) <= STEP else ""
-                leap = leaps["valve" if harmonic == held else near + ("up" if harmonic > held else "down")]
-                if i.kind == "horn" and leap is leaps["step down"] and harmonic > 3:
-                    leap, gliding = leaps["glide down"], True
-            eased = same and rises and i.kind == "horn"
-            if eased:
-                leap = leaps["glide"]
-            if k and i.kind == "tuba" and same:                 # valves that lengthen the tube: a slow glide, without the buzz
-                eased, leap = True, TUBA_LEAPS["glide"]
-            if k and i.kind == "horn" and i.stopped(was) and not same:
-                gliding = False
-                leap = HORN_LEAPS["opened" if not i.stopped(drop) else "stopped up" if rises else "stopped down"]
-            travel = abs(i.slide(ways[k]) - i.slide(ways[k - 1])) if k and i.kind == "slide" else 0.0
-            glide = leap.tube if eased else s.start - t[first] if slid[k] else style.slide_time + style.slide_pace * travel if i.kind == "slide" else style.glide
+            drop = i.ways[ways[k]][2]
+            same, leap, gliding, eased, travel, glide = self._change(ways[k], s.note, (ways[k - 1], line[k - 1].note) if k else None)
+            if slid[k] and not eased:
+                glide = s.start - t[first]
             if s.slurred:
                 x = _smooth((t[here] - t[first]) / (glide if slid[k] or same and i.kind == "slide" else style.slur if same and not eased else leap.lips))
                 for row, value in zip(rows, (own, opening, mass)):
@@ -577,8 +598,8 @@ class Player:
             weight = 0.0 if s.note.stopped else a.weight
             since = t[on] - s.start
             if s.slurred:
-                buzz, lasts = 0.0 if same else help_ * leap.buzz * (1 + leap.louder * (s.note.layer - 2)) * _smooth(since / leap.rise), \
-                    max(SLUR_BUZZ_TIME, PERIODS / i.frequency(s.note.pitch) if i.kind in LEAPS else 0.0)
+                buzz, lasts = self._slur_buzz(ways[k], s.note, leap, same, help_)
+                buzz = buzz * _smooth(since / leap.rise)
             else:
                 buzz, lasts = help_ * a.buzz, BUZZ_TIME
             f = i.frequency(s.note.pitch, style.equal, ways[k])
@@ -617,9 +638,9 @@ class Player:
         self._valves(out, moves)
         return out, refused
 
-    def _valves(self, out, moves):
+    def _valves(self, out, moves, rng=None):
         """Adds the small knock of the valves that land, and the breeze of the slide."""
-        rng = np.random.default_rng(self.style.seed + 1)
+        rng = rng or np.random.default_rng(self.style.seed + 1)
         n = int(0.04 * FS)
         t = np.arange(n) / FS
         for move in moves:

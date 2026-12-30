@@ -1,8 +1,8 @@
-"""Writes the presets of the instruments from their definitions here."""
+"""Writes the presets of the instruments and of the ensembles from their definitions here."""
 from vibebrass.model.bore import Bore
 from vibebrass.model.instrument import HornInstrument, Instrument, Lips, SlideInstrument, TubaInstrument
 from vibebrass.model.mutes import Cup, Harmon, Plunger, Straight
-from vibebrass.presets import instruments, library
+from vibebrass.presets import ensembles, instruments, library
 
 # Mutes of a trumpet, of usual sizes, set so that they let through the bands that are measured on real ones: above 1.8 kHz (straight), 0.8 to 1.2 kHz (cup), and
 # 1.5 kHz and more (harmon without its stem). Those of the trombones are the same for a larger bell. The levels are what the breath of the open notes gives.
@@ -68,8 +68,28 @@ DOCUMENTS = (
     instruments.document(HORN, PROVENANCE, "Three valves and a thumb valve between the F and B flat sides, right hand in the bell. Notes as they sound."),
     instruments.document(TUBA, PROVENANCE, "Four valves. Notes as they sound."))
 
+
+
+def ensemble(id_, name, rows, layout, spacing, space, description):
+    """rows: (name, instrument, channel) of each musician, in the order of the seats."""
+    return {"schema_version": 1, "type": "ensemble", "id": id_, "name": name, "description": description, "provenance": "Own arrangement of the instruments of VibeBrass",
+            "references": {"microphones": "chamber_ortf" if space == "chamber_hall" else "hall_ortf"},
+            "parameters": {"musicians": [ensembles.new_musician(*row) for row in rows], "layout": {"kind": layout, "spacing_m": spacing},
+                           "playing": {"unison": False, "human": 1.0, "seed": 1}, "room": ensembles.room_values(space)}}
+
+
+ENSEMBLES = (
+    ensemble("four_horns", "Four horns", [(f"Horn {k}", HORN.id, k) for k in range(1, 5)], "square", 1.3, "chamber_hall", "In a square."),
+    ensemble("three_trumpets", "Three trumpets", [(f"Trumpet {k}", TRUMPET.id, k) for k in range(1, 4)], "line", 1.2, "chamber_hall", "Side by side."),
+    ensemble("two_trombones", "Two trombones", [("Tenor trombone", TENOR.id, 1), ("Bass trombone", BASS.id, 2)], "line", 1.6, "chamber_hall", "Side by side."),
+    ensemble("brass_quintet", "Brass quintet", [("Trumpet 1", TRUMPET.id, 1), ("Trumpet 2", TRUMPET.id, 2), ("Tuba", TUBA.id, 5), ("Trombone", TENOR.id, 4),
+                                                ("Horn", HORN.id, 3)], "arc", 1.3, "chamber_hall", "In an arc. The channels go from the highest part to the lowest."),
+    ensemble("brass_octet", "Eight brass players", [("Trumpet 1", TRUMPET.id, 1), ("Trumpet 2", TRUMPET.id, 2), ("Trumpet 3", TRUMPET.id, 3), ("Horn 1", HORN.id, 4),
+                                                    ("Trombone 1", TENOR.id, 6), ("Trombone 2", BASS.id, 7), ("Tuba", TUBA.id, 8), ("Horn 2", HORN.id, 5)],
+             "two_rows", 1.4, "concert_hall", "In two rows. The channels go from the highest part to the lowest."))
+
 if __name__ == "__main__":
-    for doc in DOCUMENTS:
+    for doc in (*DOCUMENTS, *ENSEMBLES):
         path = library.FACTORY / library.FOLDERS[doc["type"]] / f"{doc['id']}.{doc['type']}.json"
         library.write(path, library.text_of(doc))
         print(path)
