@@ -192,3 +192,18 @@ def test_a_second_valve_needs_a_first():
     doc["parameters"]["slide"]["second_valve"] = 0.0
     with pytest.raises(PresetError, match="no position"):
         library.build(doc)
+
+
+@pytest.mark.parametrize("file", ["trumpet_bb", "trombone_tenor", "trombone_bass"])
+def test_short_and_accented_notes_are_as_loud_as_the_others(file):
+    p = Player(*instrument_file.read(container.FOLDER / f"{file}.vbinst")[1:], CALM)
+
+    def one(item):
+        pitch, layer, articulation = item
+        x = p.render([Note(0, 0.3, pitch, layer, articulation)])[0]
+        energy = np.cumsum(x * x)
+        return 10 * np.log10(np.max(energy[4800:] - energy[:-4800]) / 4800) + 94 - p.instrument.level_db(pitch, layer)
+    items = [(pitch, layer) for pitch in p.instrument.notes[::4] for layer in (1, 3)]
+    loud = {a: np.array(run(one, [(*i, a) for i in items])) for a in ("normal", "accent", "staccato", "staccatissimo")}
+    assert np.all(np.abs(loud["staccato"] - loud["normal"]) < 2) and np.all(np.abs(loud["staccatissimo"] - loud["normal"]) < 2.5)
+    assert np.all(loud["accent"] > loud["normal"] + 0.5)

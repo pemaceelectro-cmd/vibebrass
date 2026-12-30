@@ -47,7 +47,7 @@ SLIDE_LEAPS = {"step up": Leap(1.0, 0.5, 0.030, 0.020), "step down": Leap(2.0, 0
                "up": Leap(2.0, 0.5, 0.020, 0.010), "down": Leap(3.0, 0.5, 0.010, 0.010), "valve": Leap(1.5, 0.5, 0.030, 0.020)}
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Articulation:
     length: float = 0.95                # share of the written duration
     attack: float = 0.005               # s, the tongue leaves the lips
@@ -60,12 +60,12 @@ class Articulation:
 
 ARTICULATIONS = {
     "normal": Articulation(),
-    "legato": Articulation(1.0, attack=0.015, push=0.0, firm=1.0),
-    "tenuto": Articulation(1.0, 0.010, 0.15, 0.6),
-    "accent": Articulation(0.9, 0.003, 0.5, 1.0, 0.035, 0.3),
-    "staccato": Articulation(0.5, 0.004, 0.4, 1.0, 0.020),
-    "staccatissimo": Articulation(0.28, 0.003, 0.5, 1.2, 0.014),
-    "glissando": Articulation(1.0, 0.010, 0.15, 0.6),       # starts as a tenuto; its end slides to the next note
+    "legato": Articulation(length=1.0, attack=0.015, push=0.0, firm=1.0),
+    "tenuto": Articulation(length=1.0, attack=0.010, push=0.15, buzz=0.6),
+    "accent": Articulation(length=0.9, attack=0.003, push=0.5, buzz=1.0, layers=0.3),
+    "staccato": Articulation(length=0.5, attack=0.004, push=0.4, buzz=1.0, release=0.020),
+    "staccatissimo": Articulation(length=0.28, attack=0.003, push=0.5, buzz=1.2, release=0.014),
+    "glissando": Articulation(length=1.0, attack=0.010, push=0.15, buzz=0.6),       # starts as a tenuto; its end slides to the next note
 }
 
 

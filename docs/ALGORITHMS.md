@@ -56,7 +56,8 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
   as a player does without the instrument: their opening at rest swings for a few periods, until the tube answers. They also part from closed, lose less energy at first,
   and get a push of breath. Time to 80 % of the level, mf: 60 ms at most (E3), 52 ms on C4, 25 ms on B flat 4, 12 ms on C6. The start is up to 5 dB louder than the held note.
   A legato phrase starts without the push and the firmer lips, so more softly and a little later.
-- **Short notes** last at least the time that they need to speak, or their written length.
+- **Short notes** last at least the time that they need to speak, or their written length. Staccato and staccatissimo reach the level of normal notes, within
+  2.5 dB, and accents are about 2.5 dB louder.
 - **Slurs.** When the harmonic changes, the lips buzz on the new note and the valves fade from one length to the other. When it does not, the length glides instead: two lengths
   heard at once can cancel the harmonic that the lips hold. All 1272 slurs of up to an octave, at p and f, reach the right note. The breath eases at the change, by a
   fifth or, when the harmonic changes, by 30 %, and comes back over 40 ms; the buzz grows over 5 ms, and is weaker when soft. A stronger or sudden buzz fills the gap better but its
