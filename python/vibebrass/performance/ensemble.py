@@ -8,13 +8,14 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from .. import wav
-from .player import Player, Style
+from .player import TOUCH, Player, Style
 from .stage import BELLS, Placed, behind, on_stage, seats
 
 LARGEST, CHANNELS = 8, 16
 # What makes two players of the same part differ, with `human` at 1. Assumptions, to be judged by ear.
 TUNING, TUNING_SPREAD = 1.5, 4.0        # cents: standard deviation of each, and half of the distance between the ends of a unison
-LATE, TIMING, LATEST = 0.003, 0.007, 0.018      # s: standard deviation of the habit of each, and of each note; the most for a note
+LATE, TIMING, LATEST = 0.006, 0.016, 0.040      # s: standard deviation of the habit of each, and of each note; the most for a note
+ENDING = 0.020                          # s, standard deviation of the end of a note before a silence
 LAYER = 0.12                            # of the loudness, in dynamics
 BRIGHTNESS = 0.10
 VIBRATO_HZ, VIBRATO_DEPTH = 0.04, 0.12  # as shares
@@ -112,7 +113,8 @@ class Ensemble:
         late, louder = self.human * LATE * rng.standard_normal(), self.human * LAYER * float(np.clip(rng.standard_normal(), -2, 2))
         gaps = np.diff(onsets, prepend=-np.inf, append=np.inf)
         most = np.minimum(self.human * LATEST, 0.2 * np.minimum(gaps[:-1], gaps[1:]))
-        moved = np.maximum(np.clip(late + self.human * TIMING * rng.standard_normal(len(onsets)), -most, most), -onsets)
+        moved = np.clip(late + self.human * TIMING * rng.standard_normal(len(onsets)), -most, most)
+        moved = np.where(onsets + moved < 0, -moved, moved)         # nothing can come before the beginning: late instead, not all at once
 
         def when(t):
             return t + np.interp(t, onsets, moved)
@@ -120,10 +122,17 @@ class Ensemble:
         def curve(c):
             return None if c is None else (when(np.asarray(c[0], float)), c[1])
 
-        own = []
+        def ending(n):
+            """What a note before a silence is longer or shorter by."""
+            after = onsets[onsets > n.start + TOUCH]
+            silence = after[0] - n.start - n.duration if len(after) else np.inf
+            most = max(0.0, min(self.human * LATEST, 0.2 * silence, 0.2 * n.duration)) if silence > TOUCH else 0.0
+            return float(np.clip(self.human * ENDING * ends.standard_normal(), -most, most))
+
+        own, ends = [], self._rng(k, 4)
         for n in notes:
             start = float(when(n.start))
-            own.append(replace(n, start=start, duration=float(when(n.start + n.duration)) - start, layer=n.layer + louder * np.clip(1 + n.layer, 0, 1)))
+            own.append(replace(n, start=start, duration=float(when(n.start + n.duration)) + ending(n) - start, layer=n.layer + louder * np.clip(1 + n.layer, 0, 1)))
         breath = curve(part.breath)
         if breath is not None:
             layers = np.asarray(breath[1], float)

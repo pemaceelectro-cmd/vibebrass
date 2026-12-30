@@ -74,7 +74,7 @@ def test_a_unison_is_close_but_not_the_same(count):
         played = segments(own.notes)
         assert [(s.note.pitch, s.slurred) for s in played] == [(s.note.pitch, s.slurred) for s in written]
         late = [a.start - b.start for a, b in zip(own.notes, notes)]
-        assert 0.001 < np.max(np.abs(late)) <= LATEST and own.notes[0].start >= 0
+        assert 0.001 < np.max(np.abs(late)) <= LATEST + 1e-9 and own.notes[0].start >= 0
         assert own.breath[1][0] == own.breath[1][2] == -1
 
 
@@ -207,6 +207,23 @@ def test_the_humanisation_is_adjustable():
     for more in (dict(), dict(unison=True)):
         voices = Ensemble([Musician(*TRUMPET, c) for c in (1, 2, 3)], human=3, **more)
         assert np.array_equal(late(voices, 1), late(three, 1)) and len({s.tuning for s in voices.styles}) == 3
+
+
+def test_the_players_of_a_unison_are_not_together():
+    """Neither at the beginnings, the first one included, nor at the ends; and more or less so as the humanisation asks."""
+    notes = [Note(0.9 * k, 0.6, 70) for k in range(20)]
+    apart = []
+    for human in (0, 1, 2, 3):
+        e = Ensemble([Musician(*TRUMPET, 1)] * 4, human=human)
+        own = [e._own(k, Part(notes)).notes for k in range(4)]
+        starts, ends = (np.ptp([[f(n) for n in o] for o in own], axis=0) for f in (lambda n: n.start, lambda n: n.start + n.duration))
+        lengths = np.ptp([[n.duration for n in o] for o in own], axis=0)
+        apart.append(np.median(starts))
+        if human:
+            assert 0.018 < apart[-1] / human < 0.045 and starts.min() > 0.002 and np.median(ends) > 0.018 and np.median(lengths) > 0.01
+        else:
+            assert not starts.any() and not ends.any()
+    assert apart == sorted(apart)
 
 
 def test_a_wrong_humanisation_is_refused():
