@@ -11,16 +11,19 @@ from . import brass_kernel as kernel
 FS = 96000
 SIZE = 1 << 14                          # of the transforms
 SHIFT = 16                              # samples: the filters start before zero, the tube gives this time back
-BELL_TAPS, HORN_TAPS = 768, 256
+BELL_TAPS, HORN_TAPS = 768, 256         # of a bell of SHORT_BELL
+LONG_BELL_TAPS, LONG_HORN_TAPS = 1536, 1024     # of a longer one: its low notes also ring for longer
+SHORT_BELL = 0.6                        # m
+HEAD = 150                              # samples: the travel in a bell beyond this is left out of what is heard, which comes that much sooner
 FADE_OUT = (28000.0, 44000.0)           # Hz: nothing is asked of the filters above
 STEEP = 1.2                             # (gamma + 1) / 2 of air
 
 
-def _impulse(response, f, taps):
-    """Finite impulse response, delayed by SHIFT, with a soft end."""
+def _impulse(response, f, taps, sooner=0):
+    """Finite impulse response, delayed by SHIFT - sooner, with a soft end."""
     low, high = FADE_OUT
     x = np.clip((f - low) / (high - low), 0, 1)
-    r = response * np.cos(np.pi / 2 * x) ** 2 * np.exp(-2j * np.pi * f * SHIFT / FS)
+    r = response * np.cos(np.pi / 2 * x) ** 2 * np.exp(-2j * np.pi * f * (SHIFT - sooner) / FS)
     r[0] = r[1].real
     r[-1] = 0
     h = np.fft.irfft(r, SIZE)[:taps]
@@ -59,14 +62,16 @@ def design(bore, extras):
     narrow = np.sum(step / radii)
     root = acoustics.LOSS * np.sqrt(f) * (1 + 1j)
     bells, delays = [], []
+    short = bore.bell_length <= SHORT_BELL
     for extra in extras:
         way = 2 * ((bore.tube_length + extra) / bore.tube_radius + narrow)
-        bells.append(_impulse(reflectance * np.exp(-root * way), f, BELL_TAPS))
+        bells.append(_impulse(reflectance * np.exp(-root * way), f, BELL_TAPS if short else LONG_BELL_TAPS))
         segment = outward / step / kernel.SEGMENTS
         delays.append((2 * (outward + extra)) / step - kernel.SEGMENTS * segment - SHIFT)
     # In the bell the wave spreads, and soon stops getting steeper. The valves are left out.
     length = bore.tube_length + bore.leadpipe_length + 0.25 * bore.bell_length
-    horn = _impulse(transmittance * np.exp(-root * (bore.tube_length / bore.tube_radius + narrow)), f, HORN_TAPS)
+    horn = _impulse(transmittance * np.exp(-root * (bore.tube_length / bore.tube_radius + narrow)), f,
+                    HORN_TAPS if short else LONG_HORN_TAPS, max(0, int(bore.bell_length / step) - HEAD))
     c = np.zeros(kernel.CONSTANTS)
     c[kernel.COMPLIANCE], c[kernel.INERTANCE] = bore.compliance, bore.inertance
     c[kernel.FIRST_IMPEDANCE] = acoustics.RHO * acoustics.C / area[0]

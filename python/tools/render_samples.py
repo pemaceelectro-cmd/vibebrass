@@ -1,6 +1,7 @@
-"""Writes the listening samples of the trumpet: python python/tools/render_samples.py [folder]"""
-import sys
+"""Writes the listening samples: python python/tools/render_samples.py [folder] [--only trombone]"""
+import argparse
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +14,7 @@ from vibebrass.plugin import container, instrument_file
 from vibebrass.presets.library import Library
 
 ROOT = Path(__file__).resolve().parents[2]
-_, TRUMPET, CALIBRATION = instrument_file.read(container.FOLDER / "trumpet_bb.vbinst")
+TRUMPET, TENOR, BASS = (instrument_file.read(container.FOLDER / f"{n}.vbinst")[1:] for n in ("trumpet_bb", "trombone_tenor", "trombone_bass"))
 
 
 def tune(text, beat, layer=2.0, articulation="normal", start=0.0):
@@ -27,36 +28,37 @@ def tune(text, beat, layer=2.0, articulation="normal", start=0.0):
     return out, t
 
 
-def play(notes, style=Style(), **kw):
-    out, refused = Player(TRUMPET, CALIBRATION, style).render(notes, **kw)
-    assert not refused
+def play(notes, style=Style(), on=TRUMPET, **kw):
+    player = Player(*on, style)
+    out, refused = player.render(notes, **kw)
+    assert not refused and not player.broken_glissandos(notes)
     return wav.to_file_rate(out)
 
 
-def hall(x, room="chamber_hall"):
+def hall(x, room="chamber_hall", on=TRUMPET):
     space = ROOMS[room]
     return in_room(space, Library().build(Library().load("microphones", "chamber_ortf" if room == "chamber_hall" else "hall_ortf")),
-                   (space.width / 2, 0.3 * space.length), [(x, TRUMPET.bore.bell_radius, (0.0, -1.5))])
+                   (space.width / 2, 0.3 * space.length), [(x, on[0].bore.bell_radius, (0.0, -1.5))])
 
 
-def chromatic():
-    return play([Note(0.45 * k, 0.45, p) for k, p in enumerate(TRUMPET.notes)])
+def chromatic(on=TRUMPET):
+    return play([Note(0.45 * k, 0.45, p) for k, p in enumerate(on[0].notes)], on=on)
 
 
-def dynamics():
-    parts = [play([Note(0.1, 6.0, p, articulation="tenuto")], breath=([0.1, 3.0, 6.0], [0.0, 4.0, 0.0])) for p in (58, 65, 70, 77)]
+def dynamics(on=TRUMPET, pitches=(58, 65, 70, 77)):
+    parts = [play([Note(0.1, 6.0, p, articulation="tenuto")], breath=([0.1, 3.0, 6.0], [0.0, 4.0, 0.0]), on=on) for p in pitches]
     return np.concatenate(parts)
 
 
 MOTIF = "70:1 72:1 74:1 77:1 75:1 74:1 72:1 70:2 0:1"
 
 
-def articulations():
+def articulations(on=TRUMPET, lower=0):
     notes, t = [], 0.0
     for name in ("normal", "legato", "accent", "staccato", "staccatissimo"):
         more, t = tune(MOTIF, 0.3, articulation=name, start=t)
-        notes += more
-    return play(notes)
+        notes += [replace(n, pitch=n.pitch - lower) for n in more]
+    return play(notes, on=on)
 
 
 def taps():
@@ -87,13 +89,13 @@ def brightness():
     return np.concatenate([jazz(b) for b in (-1.0, 0.0, 1.0)])
 
 
-def slurs():
+def slurs(on=TRUMPET, lower=0):
     """Over the harmonics, then a scale over two octaves."""
     up = [58, 65, 70, 74, 77, 82]
     scale = [58, 60, 62, 63, 65, 67, 69, 70, 72, 74, 75, 77, 79, 81, 82]
-    notes = [Note(0.25 * k, 0.25 if k < 10 else 0.8, p, articulation="legato") for k, p in enumerate(up + up[-2::-1])]
+    notes = [Note(0.25 * k, 0.25 if k < 10 else 0.8, p - lower, articulation="legato") for k, p in enumerate(up + up[-2::-1])]
     begin = 3.9
-    return play(notes + [Note(begin + 0.14 * k, 0.14 if k < 28 else 1.0, p, articulation="legato") for k, p in enumerate(scale + scale[-2::-1])])
+    return play(notes + [Note(begin + 0.14 * k, 0.14 if k < 28 else 1.0, p - lower, articulation="legato") for k, p in enumerate(scale + scale[-2::-1])], on=on)
 
 
 def intonation():
@@ -106,16 +108,61 @@ SAMPLES = {"01_chromatic_scale": chromatic, "02_crescendo_decrescendo": dynamics
            "05_taps_chamber_hall": taps, "06_ode_to_joy_concert_hall": ode, "07_jazz_phrase_dark_medium_bright": brightness,
            "08_natural_then_equal_temperament": intonation}
 
+
+def glissandos():
+    """The whole slide on four harmonics, up and down, then shorter ones, then a chain of three notes."""
+    text = ("40:1.5:glissando 46:1.5:tenuto 0:.5 47:1.5:glissando 53:1.5:tenuto 0:.5 58:1.5:glissando 52:1.5:tenuto 0:.5 59:1.5:glissando 65:1.5:tenuto 0:.5 "
+            "53:1:glissando 51:1:tenuto 0:.5 57:1:glissando 58:1:tenuto 0:.5 65:1:glissando 62:1:glissando 65:2:tenuto")
+    return play(tune(text, 0.6, 2.5)[0], on=TENOR)
+
+
+def grace():
+    """"Amazing Grace", tune "New Britain", 1829: all slurred, with a breath after each line."""
+    text = ("53:1 58:2 62:.5 58:.5 62:2 60:1 58:2 55:1 53:1.8 0:.2 53:1 58:2 62:.5 58:.5 62:2 60:1 65:4.6 0:.4 "
+            "62:1 65:2 62:.5 58:.5 62:2 60:1 58:2 55:1 53:1.8 0:.2 53:1 58:2 62:.5 58:.5 62:2 60:1 58:4")
+    style = Style(vibrato_cents=12, vibrato_hz=4.8, automatic_vibrato=True)
+    return hall(play(tune(text, 0.75, 1.8, "legato")[0], style, on=TENOR), "concert_hall", TENOR)
+
+
+def saints():
+    """"When the Saints Go Marching In", traditional, with the smears of New Orleans."""
+    text = ("58:1 62:1 63:1:glissando 65:4:tenuto 0:1 58:1 62:1 63:1:glissando 65:4:tenuto 0:1 58:1 62:1 63:1 65:2:accent 62:2 58:2 62:2:glissando 60:3:tenuto 0:1 "
+            "62:1 62:1 60:1 58:3:tenuto 58:1 62:2 65:1:accent 65:1 65:1 63:3:tenuto 0:1 62:1 63:1:glissando 65:2:tenuto 62:2 58:2 60:2 58:4:tenuto")
+    return hall(play(tune(text, 0.3, 2.8)[0], Style(vibrato_cents=18, automatic_vibrato=True, brightness=0.3), on=TENOR), on=TENOR)
+
+
+def mountain_king():
+    """Grieg, "In the Hall of the Mountain King", 1875: the theme, soft, then loud."""
+    theme = "35:1 37:1 38:1 40:1 42:1 38:1 42:2 41:1 37:1 41:2 40:1 36:1 40:2 35:1 37:1 38:1 40:1 42:1 38:1 42:1 47:1 45:1 42:1 38:1 42:1 45:4:tenuto "
+    first, end = tune(theme, 0.25, 1.0, "staccato")
+    return hall(play(first + tune(theme, 0.2, 3.5, "accent", end)[0], on=BASS), on=BASS)
+
+
+def bass_glissandos():
+    text = "46:2:glissando 40:2:tenuto 0:.5 41:2:glissando 37:2:tenuto 0:.5 34:1.5:glissando 38:2:tenuto 0:.5 53:1.5:glissando 47:3:tenuto"
+    return play(tune(text, 0.6, 3.0)[0], on=BASS)
+
+
+TROMBONES = {"tenor_01_chromatic_scale": lambda: chromatic(TENOR), "tenor_02_crescendo_decrescendo": lambda: dynamics(TENOR, (41, 46, 53, 58, 65)),
+             "tenor_03_articulations": lambda: articulations(TENOR, 12), "tenor_04_slurs": lambda: slurs(TENOR, 12), "tenor_05_glissandos": glissandos,
+             "tenor_06_amazing_grace_concert_hall": grace, "tenor_07_saints_chamber_hall": saints,
+             "bass_01_chromatic_scale": lambda: chromatic(BASS), "bass_02_mountain_king_chamber_hall": mountain_king, "bass_03_glissandos": bass_glissandos}
+ALL = {f"trumpet_{n}": f for n, f in SAMPLES.items()} | {f"trombone_{n}": f for n, f in TROMBONES.items()}
+
 if __name__ == "__main__":
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "samples"
+    ask = argparse.ArgumentParser(description=__doc__)
+    ask.add_argument("folder", nargs="?", default=ROOT / "samples", type=Path)
+    ask.add_argument("--only", default="", help="start of the names")
+    chosen = ask.parse_args()
+    folder = chosen.folder
     folder.mkdir(parents=True, exist_ok=True)
 
     def one(item):
         name, make = item
         x = make()
-        gain = wav.write(folder / f"trumpet_{name}.wav", x)
+        gain = wav.write(folder / f"{name}.wav", x)
         return f"{name}: {x.shape[-1] / wav.RATE:.1f} s, peak {20 * np.log10(wav.PEAK / gain / 2e-5):.0f} dB SPL"
 
     with ThreadPoolExecutor(4) as pool:
-        for line in pool.map(one, SAMPLES.items()):
+        for line in pool.map(one, [item for item in ALL.items() if item[0].startswith(chosen.only)]):
             print(line)

@@ -19,12 +19,18 @@ TABLES = tuple(f.name for f in fields(Calibration))
 
 
 def entries(doc, instrument, calibration):
-    out = {"id": instrument.id, "name": instrument.name, "program": __version__, "kind": "valved", "preset": text_of(doc),
+    out = {"id": instrument.id, "name": instrument.name, "program": __version__, "kind": instrument.kind, "preset": text_of(doc),
            "fs": float(FS), "hop": kernel.HOP, "segments": kernel.SEGMENTS, "lowest": instrument.lowest, "highest": instrument.highest}
     out |= {f"air/{n}": getattr(instrument.air, n) for n in AIR}
     out |= {f"notes/{n}": getattr(calibration, n) for n in TABLES}
-    out["notes/fingering"] = np.array([instrument.fingering(n) for n in instrument.notes])
-    out["notes/frequency"] = np.array([[instrument.frequency(n, e) for e in (0.0, 1.0)] for n in instrument.notes])
+    rows = range(len(instrument.ways))
+    out["notes/fingering"] = np.array([way[1:] for way in instrument.ways])
+    out["notes/frequency"] = np.array([[instrument.frequency(instrument.ways[r][0], e, r) for e in (0.0, 1.0)] for r in rows])
+    if instrument.kind == "slide":
+        out["notes/note"] = np.array([way[0] for way in instrument.ways])
+        out["notes/slide"] = np.array([instrument.slide(r) for r in rows])
+        out["notes/beyond"] = np.array([instrument.beyond(r) for r in rows])
+        out["air/valves"] = np.array([[v in instrument.pressed(r) for v in (1, 2)] for r in range(len(instrument.routes))]).astype(int)
     return out
 
 

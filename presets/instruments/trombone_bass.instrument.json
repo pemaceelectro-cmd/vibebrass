@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "trombone_bass",
+  "name": "Bass trombone",
+  "description": "Slide, and two thumb valves: F, G flat, and D with both.",
+  "provenance": "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model",
+  "parameters": {
+    "kind": "slide",
+    "playing": {
+      "levels_db": [
+        83.0,
+        89.0,
+        95.0,
+        101.0,
+        107.0
+      ],
+      "open_note": 34,
+      "lowest": 34,
+      "highest": 70,
+      "a4_hz": 440.0,
+      "slide_use": 0.8,
+      "level_slope_db": 2.0
+    },
+    "bore": {
+      "cup_volume_m3": 9.15e-06,
+      "throat_radius_m": 0.00375,
+      "throat_length_m": 0.01,
+      "backbore_length_m": 0.0885,
+      "entry_radius_m": 0.00553,
+      "leadpipe_length_m": 0.2248,
+      "tube_radius_m": 0.00714,
+      "tube_length_m": 1.5267,
+      "bell_length_m": 1.0661,
+      "bell_radius_m": 0.1207,
+      "bell_flare": 0.75
+    },
+    "lips": {
+      "ratio_soft": 0.79,
+      "ratio_loud": 0.725,
+      "mass_kg_per_m2": 4.0,
+      "tension": 0.25,
+      "quality": 12.0,
+      "width_m": 0.02
+    },
+    "sound": {
+      "brassiness": 1.0,
+      "breath_noise": 0.02,
+      "valve_noise_db": 48.0
+    },
+    "slide": {
+      "slide_length_m": 1.36,
+      "first_valve": 5.0,
+      "second_valve": 4.0,
+      "slide_noise_db": 34.0
+    }
+  }
+}

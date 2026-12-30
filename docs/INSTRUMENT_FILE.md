@@ -22,11 +22,12 @@ A reader refuses a version that it does not know, and a file that is cut or dama
 
 ## Entries
 
-SI units. "Valves": index 0 to 6, the semitones that the valves add. "Layer": pp, p, mf, f, ff.
+SI units. "Valves": index 0 to 6, the semitones that the valves add; with a slide, 5 places of the slide for each combination
+of thumb valves. "Note": the notes from the lowest; with a slide, rows for the other ways to play them follow. "Layer": pp, p, mf, f, ff.
 
 | Name | Meaning |
 |---|---|
-| `id`, `name`, `program`, `kind` | Preset, version of VibeBrass, `valved` |
+| `id`, `name`, `program`, `kind` | Preset, version of VibeBrass, `valved` or `slide` |
 | `preset` | JSON of the preset, from which the instrument is made again |
 | `fs`, `hop`, `segments` | Rate of the engine, samples between two controls, parts of the outward tube |
 | `lowest`, `highest` | MIDI notes |
@@ -38,4 +39,5 @@ SI units. "Valves": index 0 to 6, the semitones that the valves add. "Layer": pp
 | `notes/pressure`, `notes/trim` [note, layer] | Pa in the mouth; cents, positive for a shorter tube |
 | `notes/lift` [note] | Added to the frequency of the lips, as a share of the note |
 | `notes/error_cents`, `error_db`, `centroid`, `rise` [note, layer] | What the calibration measured; `rise` in s also sets the help given to the attack |
+| `notes/note` [note], `notes/slide` [note], `notes/beyond` [note], `air/valves` [valves, 2] | Only with a slide. MIDI note of the row; m of tube given by the slide; what of it the delay of its "valves" does not hold; which thumb valves are down. A row whose pressure is 0 does not speak |
 | `notes/fingering` [note, 2], `notes/frequency` [note, 2] | Harmonic and valves; Hz, natural and equal temperament |
