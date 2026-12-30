@@ -16,7 +16,6 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")       # small matrices: threa
 import argparse
 import sys
 import time
-from pathlib import Path
 
 from vibebrass.audition import note_name
 from vibebrass.notation import musicxml, render
