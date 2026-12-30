@@ -1,4 +1,4 @@
-"""A brass instrument, with valves, a slide, or the two sides of a double horn, and the lips that play it: what to finger, which pitch to expect, how to set the lips."""
+"""A brass instrument, with three or four valves, a slide, or the two sides of a double horn, and the lips that play it: what to finger, which pitch to expect, how to set the lips."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -65,6 +65,8 @@ class Instrument:
     valve_noise_db: float = 48.0        # sound pressure at 1 m of a valve that lands
 
     kind = "valved"
+    settling = 0.7                      # s, for a note to reach its level by itself: how long the calibration waits
+    unaided = 0.7                       # share of that rise that is left once the tongue and the lips help: a short note lasts at least that long
 
     @property
     def notes(self):
@@ -331,3 +333,39 @@ class HornInstrument(Instrument):
     @cached_property
     def air(self):
         return air_column.design(self.bore, self.routes, self.hand, [self.stopped(k) for k in range(len(self.routes))])
+
+
+# Of a tuba, semitones -> valves. The fourth lowers by a fourth and takes the place of 1+3.
+FOUR_VALVES = (*VALVES[:5], (4,), (2, 4), (1, 4), (1, 2, 4))
+TUBA_HARMONICS = (2, 3, 4, 5, 6, 8, 9)
+
+
+@dataclass(frozen=True)
+class TubaInstrument(Instrument):
+    """Four valves. `slide_use` is the share of the error of the combinations of the fourth valve that the player corrects, with a slide or the lips."""
+    kind = "tuba"
+    settling = 1.3
+    unaided = 0.45
+
+    def pressed(self, route):
+        return set(FOUR_VALVES[route])
+
+    def fingering(self, note):
+        """(harmonic, semitones added by the valves): the one that adds the least tube."""
+        if not self.lowest <= note <= self.highest or note != int(note):
+            raise OutOfRange(f"{self.name}: note {note} is outside {self.lowest} to {self.highest}")
+        found = [(round(self.open_note + 12 * np.log2(n)) - note, n) for n in TUBA_HARMONICS]
+        found = [(drop, n) for drop, n in found if 0 <= drop < len(FOUR_VALVES)]
+        if not found:
+            raise OutOfRange(f"{self.name}: no fingering for note {note}")
+        drop, harmonic = min(found)
+        return harmonic, drop
+
+    @cached_property
+    def valve_lengths(self):
+        """m, for 0 to 8 semitones. 1, 2, 2+3 and 4 are in tune; 1+2 is a little short; the combinations of 4 are more so."""
+        exact = self.sounding_length * (2 ** (np.arange(len(FOUR_VALVES)) / 12) - 1)
+        slides = {2: exact[1], 1: exact[2], 3: exact[4] - exact[1], 4: exact[5]}
+        own = np.array([sum(slides[v] for v in valves) for valves in FOUR_VALVES])
+        with_fourth = np.array([4 in valves for valves in FOUR_VALVES])
+        return own + with_fourth * self.slide_use * (exact - own)

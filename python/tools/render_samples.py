@@ -14,7 +14,8 @@ from vibebrass.plugin import container, instrument_file
 from vibebrass.presets.library import Library
 
 ROOT = Path(__file__).resolve().parents[2]
-TRUMPET, TENOR, BASS, HORN = (instrument_file.read(container.FOLDER / f"{n}.vbinst")[1:] for n in ("trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double"))
+TRUMPET, TENOR, BASS, HORN, TUBA = (instrument_file.read(container.FOLDER / f"{n}.vbinst")[1:]
+                                    for n in ("trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double", "tuba_bb"))
 
 
 def tune(text, beat, layer=2.0, articulation="normal", start=0.0):
@@ -116,12 +117,13 @@ def glissandos():
     return play(tune(text, 0.6, 2.5)[0], on=TENOR)
 
 
-def grace():
+def grace(on=TENOR, lower=0):
     """"Amazing Grace", tune "New Britain", 1829: all slurred, with a breath after each line."""
     text = ("53:1 58:2 62:.5 58:.5 62:2 60:1 58:2 55:1 53:1.8 0:.2 53:1 58:2 62:.5 58:.5 62:2 60:1 65:4.6 0:.4 "
             "62:1 65:2 62:.5 58:.5 62:2 60:1 58:2 55:1 53:1.8 0:.2 53:1 58:2 62:.5 58:.5 62:2 60:1 58:4")
     style = Style(vibrato_cents=12, vibrato_hz=4.8, automatic_vibrato=True)
-    return hall(play(tune(text, 0.75, 1.8, "legato")[0], style, on=TENOR), "concert_hall", TENOR)
+    notes = [replace(n, pitch=n.pitch - lower) for n in tune(text, 0.75, 1.8, "legato")[0]]
+    return hall(play(notes, style, on=on), "concert_hall", on)
 
 
 def saints():
@@ -182,8 +184,27 @@ def hunt():
 HORNS = {"01_chromatic_scale": lambda: chromatic(HORN), "02_crescendo_decrescendo": lambda: dynamics(HORN, (41, 48, 57, 65, 72)),
          "03_articulations": lambda: articulations(HORN, 7), "04_slurs": lambda: slurs(HORN, 10), "05_open_and_stopped": hand,
          "06_largo_concert_hall": largo, "07_hunting_call_with_stopped_echo_chamber_hall": hunt}
+
+
+def dies_irae():
+    """"Dies irae", chant of the 13th century, in the low octave of the tuba, loud, as Berlioz gives it to the low brass in his Symphonie fantastique."""
+    text = "39:1 38:1 39:1 36:1 38:1 34:1 36:1 36:2 0:.5 39:1 39:1 41:1 39:1 38:1 36:1 34:1 38:1 39:1 38:1 36:3"
+    return hall(play(tune(text, 0.8, 3.2, "tenuto")[0], on=TUBA), "concert_hall", TUBA)
+
+
+def street_bass():
+    """An original bass line for a street band: two beats in a bar, short notes, then a walk."""
+    text = ("34:1 0:1 29:1 0:1 34:1 0:1 29:1 0:1 39:1 0:1 34:1 0:1 39:1 40:1 41:1 0:1 41:1 0:1 36:1 0:1 41:1 0:1 36:1 0:1 34:1 0:1 29:1 31:1 33:1 34:1 0:2 "
+            "34:1:normal 36:1:normal 38:1:normal 41:1:normal 43:1:normal 41:1:normal 40:1:normal 38:1:normal 39:1:normal 41:1:normal 43:1:normal 46:1:normal 45:1:normal "
+            "43:1:normal 41:1:normal 33:1:normal 34:2:accent 29:1:accent 0:1 34:3:accent")
+    return hall(play(tune(text, 0.27, 2.8, "staccato")[0], on=TUBA), on=TUBA)
+
+
+TUBAS = {"01_chromatic_scale": lambda: chromatic(TUBA), "02_crescendo_decrescendo": lambda: dynamics(TUBA, (29, 34, 41, 46, 53)),
+         "03_articulations": lambda: articulations(TUBA, 29), "04_slurs": lambda: slurs(TUBA, 24), "05_street_bass_chamber_hall": street_bass,
+         "06_amazing_grace_concert_hall": lambda: grace(TUBA, 12), "07_dies_irae_concert_hall": dies_irae}
 ALL = {f"trumpet_{n}": f for n, f in SAMPLES.items()} | {f"trombone_{n}": f for n, f in TROMBONES.items()} | \
-    {f"horn_{n}": f for n, f in HORNS.items()}
+    {f"horn_{n}": f for n, f in HORNS.items()} | {f"tuba_{n}": f for n, f in TUBAS.items()}
 
 if __name__ == "__main__":
     ask = argparse.ArgumentParser(description=__doc__)

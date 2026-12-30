@@ -38,6 +38,9 @@ class Leap:
     ease: float                         # share of the breath that gives way
     tube: float                         # s, for the new length to take over
     lips: float                         # s, for the lips to change note
+    rise: float = SLUR_BUZZ_RISE        # s, for the buzz to grow
+    back: float = EASE_BACK             # s, for the breath to come back
+    louder: float = 0.25                # share of the buzz added by each dynamic above mf, and taken by each one below
 
 
 # Of an instrument with a slide, set by measurement: the fewest pulses that stand out of the wave, without holes. Style says those of the valves.
@@ -53,7 +56,12 @@ HORN_LEAPS = {"step up": Leap(2.0, 0.0, 0.020, 0.020), "step down": Leap(3.0, 0.
               # From a stopped note, which takes far more breath than an open one.
               "stopped up": Leap(1.7, 0.8, 0.030, 0.010), "stopped down": Leap(3.0, 0.8, 0.030, 0.010), "opened": Leap(1.0, 0.9, 0.050, 0.010)}
 STOPPED_BUZZ = 2.0                      # factor on the buzz of the lips after the tongue: on a stopped note, it is all the help that they get
-LEAPS = {"slide": SLIDE_LEAPS, "horn": HORN_LEAPS}
+# Of a tuba, whose notes last few periods in a slur: the buzz grows and the breath comes back more slowly. Clicks were avoided first: a small hole is part of
+# the slur. On the same harmonic nothing buzzes: a tube that gets shorter fades, one that gets longer glides.
+TUBA_LEAPS = {"step up": Leap(5.0, 0.6, 0.040, 0.030, 0.015, 0.060, 0.1), "step down": Leap(3.0, 0.6, 0.020, 0.020, 0.010, 0.060, 0.1),
+              "up": Leap(3.0, 0.6, 0.040, 0.030, 0.020, 0.060, 0.1), "down": Leap(3.0, 0.6, 0.010, 0.010, 0.010, 0.060),
+              "valve": Leap(0.0, 0.6, 0.060, 0.030, 0.005, 0.040), "glide": Leap(0.0, 0.35, 0.060, 0.040, 0.005, 0.040)}
+LEAPS = {"slide": SLIDE_LEAPS, "horn": HORN_LEAPS, "tuba": TUBA_LEAPS}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -266,7 +274,7 @@ class Player:
                 played.append(note)
             except OutOfRange:
                 refused.append(note)
-        return segments(played, lambda note: 0.05 + 0.7 * self.calibration.rise[self._row(note), 2]), refused       # time to speak
+        return segments(played, lambda note: 0.05 + self.instrument.unaided * self.calibration.rise[self._row(note), 2]), refused       # time to speak
 
     def controls(self, notes, breath=None, wheel=None, tail=0.5):
         """(controls, route, refused notes, [Move]).
@@ -322,6 +330,8 @@ class Player:
             eased = same and rises and i.kind == "horn"
             if eased:
                 leap = HORN_LEAPS["glide"]
+            if k and i.kind == "tuba" and same:                 # valves that lengthen the tube: a slow glide, without the buzz
+                eased, leap = True, TUBA_LEAPS["glide"]
             if k and i.kind == "horn" and i.stopped(was) and not same:
                 gliding = False
                 leap = HORN_LEAPS["opened" if not i.stopped(drop) else "stopped up" if rises else "stopped down"]
@@ -365,13 +375,14 @@ class Player:
             urge = 0.0 if s.note.stopped else help_         # a stopped bell answers so soon that more would throw the note to another harmonic
             since = t[on] - s.start
             if s.slurred:
-                buzz, lasts = 0.0 if same else help_ * leap.buzz * (0.5 + 0.25 * s.note.layer) * _smooth(since / SLUR_BUZZ_RISE), \
+                buzz, lasts = 0.0 if same else help_ * leap.buzz * (1 + leap.louder * (s.note.layer - 2)) * _smooth(since / leap.rise), \
                     max(SLUR_BUZZ_TIME, PERIODS / i.frequency(s.note.pitch) if i.kind in LEAPS else 0.0)
             else:
                 buzz, lasts = help_ * a.buzz * (STOPPED_BUZZ if s.note.stopped else 1.0), BUZZ_TIME
             c[kernel.LIP_OPENING, on] *= 1 + buzz * np.exp(-since / lasts) * np.sin(2 * np.pi * i.frequency(s.note.pitch, style.equal, ways[k]) * since)
             if s.slurred:
-                gate[on] = 1 - (style.slur_ease if same and not eased else leap.ease) * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / EASE_BACK)
+                ease, back = (style.slur_ease, EASE_BACK) if same and not eased else (leap.ease, leap.back)
+                gate[on] = 1 - ease * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / back)
             else:
                 gate[on] = _smooth(since / a.attack) * (1 + urge * a.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME))
                 quality[on] = i.lips.quality * a.firm ** (urge * np.exp(-since / FIRM_TIME))

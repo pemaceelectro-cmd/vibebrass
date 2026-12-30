@@ -19,7 +19,7 @@ from ..model.bore import C
 from ..model.instrument import LAYERS
 from . import measure
 
-SECONDS, HELD = 0.7, 0.3                # of a trial, and its end that is measured
+HELD = 0.3                              # s, the end of a trial, which is measured
 TRIALS = 14
 PITCH_CENTS, LEVEL_DB = 1.0, 0.3        # good enough
 SLUR_CENTS = 10.0
@@ -66,9 +66,9 @@ def held_controls(instrument, row, layer, pressure, trim, seconds, equal=0.0, no
     return c, np.full((2, n), instrument.ways[row][2], np.int64)
 
 
-def play(instrument, row, layer, pressure, trim, seconds=SECONDS, **kw):
+def play(instrument, row, layer, pressure, trim, seconds=None, **kw):
     voice = Voice(instrument.air, instrument.lips.width, instrument.brassiness)
-    return voice.render(*held_controls(instrument, row, layer, pressure, trim, seconds, **kw))
+    return voice.render(*held_controls(instrument, row, layer, pressure, trim, seconds or instrument.settling, **kw))
 
 
 def _search(instrument, row, layer, pressure, trim, equal=0.0, lift=0.0):
@@ -100,7 +100,7 @@ def _search(instrument, row, layer, pressure, trim, equal=0.0, lift=0.0):
 
 def _off_after_slur(instrument, row, layer, found, lift, other=0.9):
     """Cents by which the note is missed when the lips rise to it from `other` times their frequency, as in a slur from a lower harmonic."""
-    controls, route = held_controls(instrument, row, layer, found[0], found[1], 0.7, lift=lift)
+    controls, route = held_controls(instrument, row, layer, found[0], found[1], instrument.settling, lift=lift)
     t = np.arange(controls.shape[1]) * kernel.HOP / FS
     controls[kernel.LIP_FREQUENCY] *= other ** np.clip(1 - (t - 0.3) / 0.02, 0, 1)
     cup = Voice(instrument.air, instrument.lips.width, instrument.brassiness).render(controls, route)[1]

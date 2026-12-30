@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import fields as members
 
 from ..model.bore import Bore
-from ..model.instrument import LAYERS, HornInstrument, Instrument, Lips, SlideInstrument
+from ..model.instrument import LAYERS, HornInstrument, Instrument, Lips, SlideInstrument, TubaInstrument
 from .fields import Field, PresetError, check_fields, get, put
 
 
@@ -13,7 +13,7 @@ def _mm(path, label, low, high, help=""):
 
 
 BORE = (
-    Field(("bore", "cup_volume_m3"), "Cup volume", "cm³", 0.3e-6, 20e-6, 1e6),
+    Field(("bore", "cup_volume_m3"), "Cup volume", "cm³", 0.3e-6, 40e-6, 1e6),
     _mm(("bore", "throat_radius_m"), "Throat radius", 1e-3, 6e-3),
     _mm(("bore", "throat_length_m"), "Throat length", 1e-3, 0.03, "Its narrowest part. With the cup it makes a resonance, which decides what the high notes are like."),
     _mm(("bore", "backbore_length_m"), "Backbore length", 0.02, 0.15),
@@ -21,7 +21,7 @@ BORE = (
     _mm(("bore", "leadpipe_length_m"), "Leadpipe length", 0.05, 1.5),
     _mm(("bore", "tube_radius_m"), "Tube radius", 3e-3, 0.02),
     _mm(("bore", "tube_length_m"), "Tube length, tuning slide included", 0.3, 5.0),
-    _mm(("bore", "bell_length_m"), "Bell length", 0.2, 3.0),
+    _mm(("bore", "bell_length_m"), "Bell length", 0.2, 4.0),
     _mm(("bore", "bell_radius_m"), "Bell radius", 0.03, 0.3),
     Field(("bore", "bell_flare"), "Bell flare", low=0.3, high=1.5, help="Small: the end opens abruptly."),
 )
@@ -73,7 +73,8 @@ HAND = (
     _mm(("hand", "hand_stopped_radius_m"), "Leak of the stopped bell, radius", 5e-4, 0.01, "Larger: louder and duller."),
 )
 KINDS = {"valved": (Instrument, FIELDS), "slide": (SlideInstrument, (*FIELDS, ("Slide", SLIDE))),
-         "horn": (HornInstrument, (*FIELDS, ("Horn", HORN), ("Hand", HAND)))}
+         "horn": (HornInstrument, (*FIELDS, ("Horn", HORN), ("Hand", HAND))),
+         "tuba": (TubaInstrument, FIELDS)}
 UNITS = ("_kg_per_m2", "_m3", "_m", "_hz")
 
 

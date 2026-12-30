@@ -23,11 +23,11 @@ A reader refuses a version that it does not know, and a file that is cut or dama
 ## Entries
 
 SI units. "Valves": index 0 to 6, the semitones that the valves add; with a slide, 5 places of the slide for each combination
-of thumb valves; on a horn, 7 for the B flat side, 7 for the F side, and these 7 again with the bell stopped. "Note": the notes from the lowest; with a slide, rows for the other ways to play them follow; on a horn, those of the stopped notes. "Layer": pp, p, mf, f, ff.
+of thumb valves; on a horn, 7 for the B flat side, 7 for the F side, and these 7 again with the bell stopped; on a tuba, 0 to 8. "Note": the notes from the lowest; with a slide, rows for the other ways to play them follow; on a horn, those of the stopped notes. "Layer": pp, p, mf, f, ff.
 
 | Name | Meaning |
 |---|---|
-| `id`, `name`, `program`, `kind` | Preset, version of VibeBrass, `valved`, `slide` or `horn` |
+| `id`, `name`, `program`, `kind` | Preset, version of VibeBrass, `valved`, `slide`, `horn` or `tuba` |
 | `preset` | JSON of the preset, from which the instrument is made again |
 | `fs`, `hop`, `segments` | Rate of the engine, samples between two controls, parts of the outward tube |
 | `lowest`, `highest` | MIDI notes |
@@ -40,5 +40,5 @@ of thumb valves; on a horn, 7 for the B flat side, 7 for the F side, and these 7
 | `notes/lift` [note] | Added to the frequency of the lips, as a share of the note |
 | `notes/error_cents`, `error_db`, `centroid`, `rise` [note, layer] | What the calibration measured; `rise` in s also sets the help given to the attack |
 | `notes/note` [note], `notes/slide` [note], `notes/beyond` [note], `air/valves` [valves, 2] | Only with a slide. MIDI note of the row; m of tube given by the slide; what of it the delay of its "valves" does not hold; which thumb valves are down. A row whose pressure is 0 does not speak |
-| `notes/note` [note], `notes/stopped` [note] | Only on a horn. MIDI note of the row; 1 if the hand stops it |
+| `notes/note` [note], `notes/stopped` [note] | Only on a horn. MIDI note of the row; 1 if the hand stops it. A tuba has the first one only |
 | `notes/fingering` [note, 2], `notes/frequency` [note, 2] | Harmonic and valves; Hz, natural and equal temperament |
