@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+build/
+dist/
+.DS_Store
+
+# iPlug2 and the other libraries of the C++ build: local copies, never committed
+dependencies/
+
+# The exported instruments (.vbinst) are committed; backups and unfinished files beside them are not
+/instruments/*
+!/instruments/*.vbinst
+
+# Listening samples: only the compressed ones are kept
+/samples/*.wav
+/out/

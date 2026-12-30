@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "trumpet_bb",
+  "name": "Trumpet in B flat",
+  "description": "Three valves. Notes as they sound.",
+  "provenance": "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model",
+  "parameters": {
+    "kind": "valved",
+    "playing": {
+      "levels_db": [
+        80.0,
+        86.0,
+        92.0,
+        98.0,
+        104.0
+      ],
+      "open_note": 46,
+      "lowest": 52,
+      "highest": 84,
+      "a4_hz": 440.0,
+      "slide_use": 0.5,
+      "level_slope_db": 2.0
+    },
+    "bore": {
+      "cup_volume_m3": 1.21e-06,
+      "throat_radius_m": 0.00183,
+      "throat_length_m": 0.006,
+      "backbore_length_m": 0.0764,
+      "entry_radius_m": 0.00415,
+      "leadpipe_length_m": 0.2336,
+      "tube_radius_m": 0.00583,
+      "tube_length_m": 0.5765,
+      "bell_length_m": 0.5332,
+      "bell_radius_m": 0.0615,
+      "bell_flare": 0.577
+    },
+    "lips": {
+      "ratio_soft": 0.79,
+      "ratio_loud": 0.725,
+      "mass_kg_per_m2": 4.0,
+      "tension": 0.25,
+      "quality": 12.0,
+      "width_m": 0.012
+    },
+    "sound": {
+      "brassiness": 1.0,
+      "breath_noise": 0.02,
+      "valve_noise_db": 48.0
+    }
+  }
+}

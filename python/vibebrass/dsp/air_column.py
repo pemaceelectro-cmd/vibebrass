@@ -1,0 +1,75 @@
+"""What the audio loop needs of an air column: delays, scattering, and the filters of the bell."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from ..model import bore as acoustics
+from . import brass_kernel as kernel
+
+FS = 96000
+SIZE = 1 << 14                          # of the transforms
+SHIFT = 16                              # samples: the filters start before zero, the tube gives this time back
+BELL_TAPS, HORN_TAPS = 768, 256
+FADE_OUT = (28000.0, 44000.0)           # Hz: nothing is asked of the filters above
+STEEP = 1.2                             # (gamma + 1) / 2 of air
+
+
+def _impulse(response, f, taps):
+    """Finite impulse response, delayed by SHIFT, with a soft end."""
+    low, high = FADE_OUT
+    x = np.clip((f - low) / (high - low), 0, 1)
+    r = response * np.cos(np.pi / 2 * x) ** 2 * np.exp(-2j * np.pi * f * SHIFT / FS)
+    r[0] = r[1].real
+    r[-1] = 0
+    h = np.fft.irfft(r, SIZE)[:taps]
+    tail = taps // 8
+    h[-tail:] *= np.cos(np.pi / 2 * np.arange(tail) / tail) ** 2
+    return h
+
+
+@dataclass(frozen=True)
+class AirColumn:
+    constants: np.ndarray               # as in the kernel, lip width and steepening left to the player
+    scatter: np.ndarray                 # [cell]
+    bells: np.ndarray                   # [valves, tap]
+    horn: np.ndarray                    # [tap]
+    delays: np.ndarray                  # [valves], samples, homeward
+    length: float                       # m: way of the sound where it gets steeper
+
+    def constants_for(self, lip_width, brassiness):
+        c = self.constants.copy()
+        c[kernel.LIP_WIDTH] = lip_width
+        c[kernel.STEEPENING] = STEEP * brassiness * self.length / (acoustics.RHO * acoustics.C ** 3) * FS / kernel.SEGMENTS
+        return c
+
+
+def design(bore, extras):
+    """extras: length that each combination of valves adds to the tube, m."""
+    f = np.fft.rfftfreq(SIZE, 1 / FS)
+    f[0] = 1e-3
+    step = acoustics.C / FS
+    radii = bore.mouthpipe(step)
+    area = np.pi * np.r_[radii, bore.tube_radius] ** 2
+    whole = len(radii) * step - bore.backbore_length - bore.leadpipe_length       # what rounding took from the tube
+    outward = bore.tube_length - whole
+    reflectance, transmittance = acoustics.bell_waves(bore, f)
+    # The losses of the mouthpipe are given to the tube.
+    narrow = np.sum(step / radii)
+    root = acoustics.LOSS * np.sqrt(f) * (1 + 1j)
+    bells, delays = [], []
+    for extra in extras:
+        way = 2 * ((bore.tube_length + extra) / bore.tube_radius + narrow)
+        bells.append(_impulse(reflectance * np.exp(-root * way), f, BELL_TAPS))
+        segment = outward / step / kernel.SEGMENTS
+        delays.append((2 * (outward + extra)) / step - kernel.SEGMENTS * segment - SHIFT)
+    # In the bell the wave spreads, and soon stops getting steeper. The valves are left out.
+    length = bore.tube_length + bore.leadpipe_length + 0.25 * bore.bell_length
+    horn = _impulse(transmittance * np.exp(-root * (bore.tube_length / bore.tube_radius + narrow)), f, HORN_TAPS)
+    c = np.zeros(kernel.CONSTANTS)
+    c[kernel.COMPLIANCE], c[kernel.INERTANCE] = bore.compliance, bore.inertance
+    c[kernel.FIRST_IMPEDANCE] = acoustics.RHO * acoustics.C / area[0]
+    c[kernel.SEGMENT_DELAY] = outward / step / kernel.SEGMENTS
+    c[kernel.DENSITY], c[kernel.THROAT_AREA] = acoustics.RHO, np.pi * bore.throat_radius ** 2
+    return AirColumn(c, (area[:-1] - area[1:]) / (area[:-1] + area[1:]), np.array(bells), horn, np.array(delays), length)

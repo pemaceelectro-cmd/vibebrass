@@ -1,0 +1,104 @@
+"""Instrument presets: `.instrument.json`. The bore, the lips and what is heard; the calibration is computed from them."""
+from __future__ import annotations
+
+from dataclasses import fields as members
+
+from ..model.bore import Bore
+from ..model.instrument import LAYERS, Instrument, Lips
+from .fields import Field, PresetError, check_fields, get, put
+
+
+def _mm(path, label, low, high, help=""):
+    return Field(path, label, "mm", low, high, 1000.0, help=help)
+
+
+BORE = (
+    Field(("bore", "cup_volume_m3"), "Cup volume", "cm³", 0.3e-6, 20e-6, 1e6),
+    _mm(("bore", "throat_radius_m"), "Throat radius", 1e-3, 6e-3),
+    _mm(("bore", "throat_length_m"), "Throat length", 1e-3, 0.03, "Its narrowest part. With the cup it makes a resonance, which decides what the high notes are like."),
+    _mm(("bore", "backbore_length_m"), "Backbore length", 0.02, 0.15),
+    _mm(("bore", "entry_radius_m"), "Leadpipe, radius at the start", 2e-3, 0.015),
+    _mm(("bore", "leadpipe_length_m"), "Leadpipe length", 0.05, 1.5),
+    _mm(("bore", "tube_radius_m"), "Tube radius", 3e-3, 0.02),
+    _mm(("bore", "tube_length_m"), "Tube length, tuning slide included", 0.3, 5.0),
+    _mm(("bore", "bell_length_m"), "Bell length", 0.2, 3.0),
+    _mm(("bore", "bell_radius_m"), "Bell radius", 0.03, 0.3),
+    Field(("bore", "bell_flare"), "Bell flare", low=0.3, high=1.5, help="Small: the end opens abruptly."),
+)
+LIPS = (
+    Field(("lips", "ratio_soft"), "Lip frequency, pp", "% of the note", 0.6, 0.95, 100.0, help="Lower: brighter."),
+    Field(("lips", "ratio_loud"), "Lip frequency, ff", "% of the note", 0.6, 0.95, 100.0, help="Lower: brighter."),
+    Field(("lips", "mass_kg_per_m2"), "Lip mass at B flat 3", "kg/m²", 0.5, 20.0),
+    Field(("lips", "tension"), "Opening at rest", low=0.02, high=2.0, help="Against the displacement that the breath gives."),
+    Field(("lips", "quality"), "Lip quality factor", low=3.0, high=40.0),
+    _mm(("lips", "width_m"), "Lip width", 5e-3, 0.03),
+)
+PLAYING = (
+    Field(("playing", "open_note"), "Fundamental of the open tube", kind="note", low=12, high=72),
+    Field(("playing", "lowest"), "Lowest note", kind="note", low=12, high=108),
+    Field(("playing", "highest"), "Highest note", kind="note", low=12, high=108),
+    Field(("playing", "a4_hz"), "A4", "Hz", 400.0, 480.0),
+    Field(("playing", "slide_use"), "Third slide", "%", 0.0, 1.0, 100.0,
+          help="Share of the error of the fingerings 1+3 and 1+2+3 that the player corrects."),
+    Field(("playing", "level_slope_db"), "Louder in the high notes", "dB per octave", -12.0, 12.0),
+    *(Field(("playing", "levels_db", k), f"Level at 1 m, {name}", "dB", 50.0, 120.0) for k, name in enumerate(LAYERS)),
+)
+SOUND = (
+    Field(("sound", "brassiness"), "Brassiness", "%", 0.0, 2.0, 100.0, help="How much the wave gets steeper in the tube. 100 % is that of air."),
+    Field(("sound", "breath_noise"), "Breath noise", "%", 0.0, 0.5, 100.0),
+    Field(("sound", "valve_noise_db"), "Valve noise at 1 m", "dB", 0.0, 80.0),
+)
+FIELDS = (("Bore", BORE), ("Lips", LIPS), ("Playing", PLAYING), ("Sound", SOUND))
+UNITS = ("_kg_per_m2", "_m3", "_m", "_hz")
+
+
+def _plain(name):
+    return next((name[:-len(u)] for u in UNITS if name.endswith(u)), name)
+
+
+def fields(doc):
+    """[(title, fields)] of the form."""
+    return FIELDS
+
+
+def build(doc):
+    """`Instrument`, not calibrated."""
+    p = doc["parameters"]
+    if p.get("kind") != "valved":
+        raise PresetError(f"instruments of kind {p.get('kind')!r} are not supported by this version")
+    for _, group in FIELDS:
+        check_fields(group, p)
+    play, sound = p["playing"], p["sound"]
+    if play["lowest"] > play["highest"]:
+        raise PresetError("the lowest note is above the highest one")
+    if any(b <= a for a, b in zip(play["levels_db"], play["levels_db"][1:])):
+        raise PresetError("the levels must grow from pp to ff")
+
+    def part(kind, group):
+        return kind(**{_plain(f.path[-1]): float(get(p, f.path)) for f in group})
+
+    made = Instrument(doc["id"], doc["name"], part(Bore, BORE), part(Lips, LIPS), play["open_note"], play["lowest"], play["highest"],
+                      play["a4_hz"], play["slide_use"], sound["brassiness"], tuple(play["levels_db"]), play["level_slope_db"],
+                      sound["breath_noise"], sound["valve_noise_db"])
+    try:
+        for note in made.notes:
+            made.fingering(note)
+    except ValueError as error:
+        raise PresetError(str(error)) from error
+    return made
+
+
+def document(instrument, provenance, description=""):
+    """The preset of an instrument."""
+    p = {"kind": "valved", "playing": {"levels_db": list(instrument.levels_db)}}
+    sources = {"bore": instrument.bore, "lips": instrument.lips}
+    for _, group in FIELDS:
+        for f in group:
+            if f.path[-2:-1] == ("levels_db",):
+                continue
+            put(p, f.path, getattr(sources.get(f.path[0], instrument), _plain(f.path[-1])))
+    return {"schema_version": 1, "type": "instrument", "id": instrument.id, "name": instrument.name, "description": description,
+            "provenance": provenance, "parameters": p}
+
+
+assert {_plain(f.path[-1]) for f in BORE} == {m.name for m in members(Bore)}
