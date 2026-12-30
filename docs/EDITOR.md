@@ -1,0 +1,54 @@
+# The editor
+
+`launch.bat` or `./launch.sh`, or `python -m vibebrass.gui`. Four tabs, in the way of VibeStrings.
+
+Changes can be undone (Ctrl+Z, Ctrl+Y). A preset of VibeBrass is never changed: "Save" then asks for a name. Yours are kept in `VibeBrass/presets` in your home folder, or in the folder that `VIBEBRASS_HOME` names.
+"Export…" writes one file to give to someone.
+
+## Instruments
+
+| | |
+|---|---|
+| Form | Bore, lips, playing, sound; slide, sides of the horn and hand; each mute |
+| Drawing | Mouthpiece, tube and bell, with the hand or the mute chosen in the bar at the bottom. Widths are enlarged |
+| Resonances | Input impedance of the open tube. The ticks are the harmonics of the open note. The player sounds a little above the resonances, so the tube is a little longer than they ask |
+| Intonation | Each note with its usual fingering, against equal temperament. A click shows the fingering and chooses the note to play |
+
+▶ Note (F5) and ▶ Phrase (F6) compute a sound with the dynamics and the mute that are chosen, dry at one metre or in a hall. All sounds are played at the same level.
+
+After a change of the bore, of the lips or of the playing, the notes have to be calibrated again: only those that are heard are, and the result is kept in `VibeBrass/cache`. A few seconds are usual for
+a phrase of the trumpet. Noises need no calibration. A note that no setting of the lips can play is named instead of being played wrong.
+
+## Ensemble
+
+One to eight musicians, each with an instrument, a MIDI channel, a level and a way of playing. The layout gives the places: line, square, arc, two rows. The plan shows where each bell points; the conductor can be
+dragged, and everyone follows. "All in unison" gives everyone the same part, and "Humanisation" (0 to 3) sets how freely all of them play, in unison or not.
+
+▶ Phrase plays a few chords. The musicians play once; then the room, the places, the levels and the microphones only cost a new mix. "Hear" chooses everyone, or one musician in the room.
+An ensemble uses the instruments as they were saved.
+
+## Microphones
+
+A stereo array and spot microphones, around one of the ensembles. They are moved and turned on the plan.
+
+## Play
+
+The instrument of the first tab, under a MIDI keyboard, the mouse or the keys of the computer. One player: the last key wins, and the one before comes back if it is still down. Two keys that overlap are slurred.
+
+| Control | Controller | |
+|---|---|---|
+| Breath | 2 | From silence to ff. **At a medium breath, mf, until it moves.** It never starts a note; the velocity sets the attack |
+| Vibrato | 1 | Depth, none at first |
+| Automatic vibrato | none | On long notes |
+| Vibrato rate | 76 | |
+| Brightness | 74 | |
+| Hand | 4 | Of the plunger, from closed to open |
+| Volume | 7 | |
+
+Every controller can be changed: type its number, or press "Learn" and move it. The changes are kept. Articulations and mutes have silent keys, which are changed in the same way.
+A controller reset (CC 121) puts the breath back in the middle.
+
+A live player does not know what comes next. A staccato so has a fixed length, and a fall or a doit begins when the key goes up. Notes that the instrument does not have are not played, and are named at the bottom.
+
+"Export to plug-in…" writes an [instrument file](INSTRUMENT_FILE.md) with every note and every mute.
+Ensembles are heard with ▶ Phrase, not yet live.

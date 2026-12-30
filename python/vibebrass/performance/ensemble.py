@@ -30,6 +30,7 @@ class Musician:
     channel: int                        # MIDI, 1 to 16
     # Players who listen to each other correct a part of what their instruments do: half of it, by assumption.
     style: Style = Style(equal=0.5)
+    level_db: float = 0.0               # at the mixing desk: the timbre stays that of the dynamics that are played
 
 
 @dataclass(frozen=True)
@@ -160,7 +161,8 @@ class Ensemble:
 
         with ThreadPoolExecutor(threads) as pool:
             played = list(pool.map(one, range(len(self.musicians))))
-        placed = [Placed(ahead, back, seat, BELLS[m.instrument.kind]) for (ahead, back, _, _), seat, m in zip(played, self.seats, self.musicians)]
+        placed = [Placed(ahead * gain, back * gain, seat, BELLS[m.instrument.kind]) for (ahead, back, _, _), seat, m in zip(played, self.seats, self.musicians)
+                  for gain in (10 ** (m.level_db / 20),)]
         heard = {self._channel(m, parts) for m in self.musicians}
         return Performance(placed, {k: p[2] for k, p in enumerate(played) if p[2]}, {k: p[3] for k, p in enumerate(played) if p[3]},
                            tuple(sorted(c for c, p in parts.items() if p.notes and c not in heard)))
