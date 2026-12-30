@@ -257,8 +257,48 @@ MUTED = {"trumpet_09_open_straight_cup_harmon_plunger": lambda: with_mutes(TRUMP
          "trombone_tenor_08_open_straight_cup_harmon_plunger": lambda: with_mutes(TENOR, 12), "trombone_tenor_09_plunger_blues_chamber_hall": lambda: plunger(TENOR, 12, True),
          "trombone_bass_04_open_straight_cup_harmon_plunger": lambda: with_mutes(BASS, 19), "horn_08_open_and_straight": lambda: muted_line(HORN, 7),
          "tuba_08_open_and_straight": lambda: muted_line(TUBA, 24)}
+
+
+SCOOP, RIP, PLOP = dict(approach=-2.0), dict(approach=-12.0), dict(approach=5.0)
+SHORT_FALL, LONG_FALL, DOIT, FLUTTER = dict(leave=-5.0), dict(leave=-12.0), dict(leave=5.0), dict(flutter=1.0)
+
+
+def effects(on, pitches):
+    """Each effect after the plain note, on two notes: scoop, rip, plop, short fall, long fall, doit, flutter tonguing."""
+    notes, t = [], 0.0
+    for effect in (SCOOP, RIP, PLOP, SHORT_FALL, LONG_FALL, DOIT, FLUTTER):
+        for pitch in pitches:
+            notes += [Note(t, 0.55, pitch, 2.8), Note(t + 0.65, 1.0, pitch, 2.8, **effect)]
+            t += 2.0
+        t += 0.4
+    return play(notes, on=on)
+
+
+def big_band(on=TRUMPET, lower=0, brightness=0.4):
+    """An original riff, loud and swung, that uses them all."""
+    text = ("70:.67 72:.33:staccato 74:1:accent 0:.67 77:.33:staccato 77:2:accent 0:1 75:.67 74:.33:staccato 72:.67 70:.33:staccato 73:1:tenuto 70:2:accent 0:1 "
+            "70:.67 72:.33:staccato 74:1:accent 0:.67 77:.33:staccato 82:2:accent 0:1 80:3:tenuto 77:.67 75:.33:staccato 73:1:tenuto 70:3:accent")
+    how = [{}, {}, SCOOP, {}, dict(leave=-9.0), {}, {}, {}, {}, SCOOP, SHORT_FALL, {}, {}, SCOOP, {}, DOIT, FLUTTER, {}, {}, SCOOP, RIP | LONG_FALL]
+    notes = [replace(n, pitch=n.pitch - lower, **h) for n, h in zip(tune(text, 0.42, 3.2)[0], how, strict=True)]
+    return hall(play(notes, Style(vibrato_cents=18, vibrato_hz=5.6, automatic_vibrato=True, brightness=brightness), on=on), on=on)
+
+
+def horn_rips():
+    """An original call: each phrase starts with a rip over the harmonics; then its echo, stopped and fluttered."""
+    text = "65:3:accent 63:1 65:1 60:3:tenuto 0:1 69:3:accent 67:1 65:1 72:4:accent 0:1"
+    how = [RIP, {}, {}, {}, dict(approach=-9.0), {}, {}, RIP]
+    notes, t = tune(text, 0.3, 3.4)
+    notes = [replace(n, **h) for n, h in zip(notes, how, strict=True)]
+    echo = tune("65:3:tenuto 63:1 65:1 60:4:tenuto", 0.3, 2.6, start=t)[0]
+    return hall(play(notes + [replace(n, stopped=True, **(FLUTTER if n.duration > 0.5 else {})) for n in echo], on=HORN), on=HORN)
+
+
+EFFECTS = {"trumpet_14_effects": lambda: effects(TRUMPET, (67, 74)), "trumpet_15_big_band_effects_chamber_hall": big_band,
+           "trombone_tenor_10_effects": lambda: effects(TENOR, (53, 62)), "trombone_tenor_11_big_band_effects_chamber_hall": lambda: big_band(TENOR, 12, 0.2),
+           "trombone_bass_05_effects": lambda: effects(BASS, (48, 55)), "horn_09_effects": lambda: effects(HORN, (60, 67)),
+           "horn_10_rips_chamber_hall": horn_rips, "tuba_09_effects": lambda: effects(TUBA, (41, 48))}
 ALL = {f"trumpet_{n}": f for n, f in SAMPLES.items()} | {f"trombone_{n}": f for n, f in TROMBONES.items()} | \
-    {f"horn_{n}": f for n, f in HORNS.items()} | {f"tuba_{n}": f for n, f in TUBAS.items()} | MUTED
+    {f"horn_{n}": f for n, f in HORNS.items()} | {f"tuba_{n}": f for n, f in TUBAS.items()} | MUTED | EFFECTS
 
 if __name__ == "__main__":
     ask = argparse.ArgumentParser(description=__doc__)

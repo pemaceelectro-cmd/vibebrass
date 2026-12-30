@@ -171,10 +171,34 @@ plausible ones, not measured.
   have no pulse of more than 1.5 dB, and the worst has one of 5 dB.
 - **Load.** The cavity rings, so its responses are longer: a muted trumpet takes about 7 % of a core instead of 3 %, a trombone or a horn 8 to 9 % instead of 4 %, and the tuba the same as before.
 
+## Playing effects
+
+Nobody had listened to them when this was written. Everything is in `performance/player.py`; the audio loop and the instrument files are the same as before, and so is
+every note without an effect.
+
+| `Note` | Effect |
+|---|---|
+| `approach=-2` | Scoop: the note starts so many semitones away and slides to its pitch. -12 is a rip, 5 a plop, from above |
+| `leave=-5` | Fall: the note ends so many semitones away, softer and softer. 5 is a doit, upwards |
+| `flutter=1` | Flutter tonguing. A lower value is a lighter one |
+
+- **Time.** The effects are inside the note. A scoop or a rip takes 0.07 s and 0.015 s more per semitone, half of the note at most; a fall or a doit 0.16 s and 0.03 s more
+  per semitone, 70 % of the note at most (`Style`). The note after a fall or a doit is tongued, even when marked legato. A note that another one cuts does not fall.
+- **Pitch.** The lips follow the curve and the tube goes with them, between the open tube and all the valves, or over the slide. At the end of what there is, the player goes to
+  the next harmonic with the tube that gives the same pitch. The two lengths differ by one period, so fading from one to the other in 12 ms is hardly heard; gliding between them
+  made pulses of up to 10 dB. Up to 5 semitones the tube glides without changing harmonic, even where a real slide would be too short.
+- **Valves.** A valve pressed halfway leaves the pitch to the lips. This is not computed: the tube glides instead, which gives the pitch but not the veiled sound.
+- **Horn.** Beyond 3 semitones it goes over the harmonics with one fingering, as players rip. The end of a fall is then the nearest harmonic.
+- **Range.** The effects stop at the lowest and at the highest note of the instrument.
+- **Clicks.** Falls of 5 and 12 semitones and doits of 5, on every second note of the five instruments: no pulse stands out by more than 4 dB from those around it, less than 1 dB
+  in the middle case. Rips are rougher: about 4 dB in the worst, and on the low instruments the first tenth of a second is weak, since low notes are slow to speak.
+- **Flutter.** The tongue stops up to 85 % of the breath, 25 times per second, never quite evenly; there is 35 % more breath in between. The level stays within 5 dB of that of
+  the plain note. It is strong in the high notes, and lighter in the middle of the horn and of the trombones, where the tube holds the note between two beats.
+
 ## Missing
 
 - Pedal notes of the trombones.
 
-- The harmon with its stem, flutter tonguing and growl, falls and doits, ensembles, scores, the editor, the plug-in.
+- The harmon with its stem, growl, ensembles, scores, the editor, the plug-in.
 - The noise of the breath taken between phrases.
 - An ear: brightness, attacks, noises and levels have to be judged by listening.
