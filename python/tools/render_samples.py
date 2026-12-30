@@ -304,19 +304,21 @@ EFFECTS = {"trumpet_14_effects": lambda: effects(TRUMPET, (67, 74)), "trumpet_15
            "horn_10_rips_chamber_hall": horn_rips, "tuba_09_effects": lambda: effects(TUBA, (41, 48))}
 
 
-def group(players, voices, beat, layer=2.0, articulation="normal", layout="arc", room="chamber_hall", style=Style(equal=0.5), human=1.0):
+def group(players, voices, beat, layer=2.0, articulation="normal", layout="arc", room="chamber_hall", style=Style(equal=0.5), unison=False, human=1.0):
     """players: [(instrument, channel)]. voices: channel -> text of `tune`, or notes."""
     parts = {c: tune(v, beat, layer, articulation)[0] if isinstance(v, str) else v for c, v in voices.items()}
-    played = Ensemble([Musician(*on, channel, style) for on, channel in players], layout, human=human).play(parts)
-    assert not played.refused and not played.broken and not played.unheard
+    played = Ensemble([Musician(*on, channel, style) for on, channel in players], layout, human=human, unison=unison).play(parts)
+    assert not played.refused and not played.broken and (unison or not played.unheard)
     return played.in_room(*place(room))
+
+
+PHRASE = "65:1:legato 70:1.5:legato 72:.5:legato 74:2:tenuto 77:1:staccato 75:1:staccato 74:1 72:1 70:1:accent 74:1:legato 72:3:tenuto 0:1"
 
 
 def unison():
     """The same phrase by one, two, then four trumpets on one channel."""
-    text = "65:1:legato 70:1.5:legato 72:.5:legato 74:2:tenuto 77:1:staccato 75:1:staccato 74:1 72:1 70:1:accent 74:1:legato 72:3:tenuto 0:1"
     style = Style(equal=0.5, vibrato_cents=10, automatic_vibrato=True)
-    return np.concatenate([group([(TRUMPET, 1)] * n, {1: text}, 0.45, 2.4, style=style) for n in (1, 2, 4)], axis=1)
+    return np.concatenate([group([(TRUMPET, 1)] * n, {1: PHRASE}, 0.45, 2.4, style=style) for n in (1, 2, 4)], axis=1)
 
 
 # "Old Hundredth", Geneva, 1551, harmonised here for four voices, in B flat: four lines of eight notes.
@@ -378,9 +380,24 @@ def octet():
     return group([(TRUMPET, 1), (TRUMPET, 1), (TRUMPET, 2), (HORN, 2), (HORN, 3), (TENOR, 3), (BASS, 4), (TUBA, 5)], voices, 0.72, 2.9, "tenuto", "two_rows", "concert_hall")
 
 
+def all_in_unison():
+    """The last two lines of the hymn: in four parts, then with the option that puts everyone in unison, for four horns, then for eight players, in octaves."""
+    horns = [group([(HORN, c) for c in HYMN], {c: hymn(c, [2, 3], 5) for c in HYMN}, 0.72, 2.3, "tenuto", "square", unison=u) for u in (False, True)]
+    eight = [(TRUMPET, 1), (TRUMPET, 1), (TRUMPET, 2), (HORN, 2), (HORN, 3), (TENOR, 3), (BASS, 4), (TUBA, 4)]
+    low = {c: hymn(c, [2, 3]) for c in HYMN}
+    tutti = group(eight, low, 0.72, 2.9, "tenuto", "two_rows", unison=True)
+    return np.concatenate([*horns, tutti], axis=1)
+
+
+def humanisation():
+    """The same phrase by four trumpets in unison: exactly together, as usual, twice as free, three times."""
+    style = Style(equal=0.5, vibrato_cents=10, automatic_vibrato=True)
+    return np.concatenate([group([(TRUMPET, 1)] * 4, {1: PHRASE}, 0.45, 2.4, style=style, human=h) for h in (0.0, 1.0, 2.0, 3.0)], axis=1)
+
+
 ENSEMBLES = {"01_unison_of_one_two_four_trumpets": unison, "02_four_horns_line_square_arc_two_rows": horn_layouts, "03_four_horns_in_a_square_concert_hall": horn_quartet,
              "04_three_trumpets_in_a_line": trumpet_trio, "05_two_trombones_concert_hall": trombone_duet, "06_quintet_in_an_arc": quintet,
-             "07_eight_players_in_two_rows_concert_hall": octet}
+             "07_eight_players_in_two_rows_concert_hall": octet, "08_the_whole_ensemble_in_unison": all_in_unison, "09_humanisation_0_1_2_3": humanisation}
 ALL = {f"trumpet_{n}": f for n, f in SAMPLES.items()} | {f"trombone_{n}": f for n, f in TROMBONES.items()} | \
     {f"horn_{n}": f for n, f in HORNS.items()} | {f"tuba_{n}": f for n, f in TUBAS.items()} | MUTED | EFFECTS | {f"ensemble_{n}": f for n, f in ENSEMBLES.items()}
 

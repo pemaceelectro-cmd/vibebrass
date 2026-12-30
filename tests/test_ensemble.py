@@ -165,3 +165,51 @@ def test_the_back_of_a_mute_that_changes():
     p = e.play({1: notes}).players[0]
     for part, radius in ((slice(5000, 20000), TRUMPET[0].source_radius()), (slice(30000, 50000), TRUMPET[0].source_radius("harmon"))):
         assert np.allclose(p.back[part], behind(p.ahead, radius)[part], atol=1e-9)
+
+
+def test_the_whole_ensemble_in_unison():
+    melody, other = [Note(0, 0.6, 70), Note(0.6, 0.6, 77, articulation="tenuto")], [Note(0, 1, 50)]
+    musicians = [Musician(*on, c, CALM) for c, on in enumerate((TRUMPET, HORN, TENOR, TUBA), 1)]
+    out = Ensemble(musicians, unison=True).play({2: melody, 3: other})
+    assert out.unheard == (3,) and not out.refused
+    for p, m, octaves in zip(out.players, musicians, (0, 0, 1, 2)):
+        f = m.instrument.frequency(70 - 12 * octaves)
+        found, _ = measure.pitch(p.ahead[int(0.25 * RATE):int(0.5 * RATE)], RATE, f)
+        assert abs(measure.cents(found, f)) < 12
+    tunings = [s.tuning for s in Ensemble(musicians, unison=True).styles]
+    assert np.ptp(tunings) > 3                      # spread like any unison
+
+
+def test_in_unison_what_no_octave_can_reach_is_reported_as_written():
+    notes = [Note(0, 0.2, 30), Note(0.2, 0.2, 40), Note(0.4, 0.2, 84), Note(0.6, 0.2, 84)]
+    out = Ensemble([Musician(*TRUMPET, 5)], unison=True).play({1: notes})
+    assert out.refused == {0: notes[:2]}
+    assert not Ensemble([Musician(*TRUMPET, 5)], unison=True).play({}).players[0].ahead.any()
+
+
+def test_without_the_option_nothing_changes():
+    parts = {1: [Note(0, 0.3, 70)], 2: [Note(0, 0.3, 95)]}
+    out = Ensemble([Musician(*TRUMPET, 1), Musician(*TRUMPET, 2)]).play(parts)
+    assert out.refused == {1: parts[2]}
+
+
+def test_the_humanisation_is_adjustable():
+    notes = [Note(0.5 * k, 0.4, 70) for k in range(30)]
+
+    def late(ensemble, k):
+        return np.array([a.start - b.start for a, b in zip(ensemble._own(k, Part(notes)).notes, notes)])[1:]
+    one, three = (Ensemble([Musician(*TRUMPET, 1)] * 3, human=h) for h in (1, 3))
+    assert np.std(late(three, 0)) == pytest.approx(3 * np.std(late(one, 0)), rel=0.05)
+    assert np.ptp([s.tuning for s in three.styles]) == pytest.approx(3 * np.ptp([s.tuning for s in one.styles]))
+    # Each musician is late or early on its own.
+    assert abs(np.corrcoef(late(one, 0), late(one, 1))[0, 1]) < 0.5
+    # The same with a voice each, and when the whole ensemble is put in unison.
+    for more in (dict(), dict(unison=True)):
+        voices = Ensemble([Musician(*TRUMPET, c) for c in (1, 2, 3)], human=3, **more)
+        assert np.array_equal(late(voices, 1), late(three, 1)) and len({s.tuning for s in voices.styles}) == 3
+
+
+def test_a_wrong_humanisation_is_refused():
+    for wrong in (-0.1, 3.1, float("nan")):
+        with pytest.raises(ValueError, match="humanisation"):
+            Ensemble([Musician(*TRUMPET, 1)], human=wrong)
