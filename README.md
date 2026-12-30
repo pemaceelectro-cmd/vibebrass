@@ -5,7 +5,7 @@ Brass instruments computed, not sampled: lips, mouthpiece, tube and bell, simula
 This is the reference engine, in Python with Numba. **So far it plays a trumpet in B flat, a tenor trombone and a bass
 trombone, with the glissando of their slide, a double horn, open or stopped by hand,
 and a contrabass tuba in B flat, with their mutes: straight, cup, harmon and plunger. Notes can be scooped, ripped,
-fall or rise at their end, and flutter.** Ensembles, scores, the editor and the plug-in come next.
+fall or rise at their end, and flutter. Up to eight of these players make an ensemble, in a line, a square, an arc or two rows.** Scores, the editor and the plug-in come next.
 
 ## Get started
 
@@ -18,7 +18,7 @@ pip install -e "python[dev]"
 python python/tools/render_samples.py out
 ```
 
-The last line writes 50 WAV files, 48 kHz and 24 bits, in the folder `out`. The first run compiles the engine, which takes a little longer.
+The last line writes 57 WAV files, 48 kHz and 24 bits, in the folder `out`. The first run compiles the engine, which takes a little longer.
 
 ```python
 from vibebrass import wav
@@ -31,6 +31,21 @@ sound, refused = player.render([Note(0.0, 0.5, 65, 2, "accent"), Note(0.5, 2.0, 
 wav.write("two_notes.wav", wav.to_file_rate(sound))
 wah, _ = player.render([Note(0.0, 0.5, 65, mute="plunger", opening=0.0), Note(0.5, 1.5, 70, mute="plunger", opening=(0.0, 1.0))])       # closed, then a "wah"
 jazz, _ = player.render([Note(0.0, 0.8, 67, 3, approach=-2), Note(0.8, 1.2, 74, 3, leave=-9), Note(2.0, 1.0, 70, 3, flutter=1.0)])       # a scoop, a fall, a flutter tongue
+```
+
+An ensemble: each musician listens to one MIDI channel, and those who share one play in unison.
+
+```python
+from vibebrass.acoustics.scene import ROOMS
+from vibebrass.performance.ensemble import Ensemble, Musician
+from vibebrass.presets.library import Library
+
+horn = instrument_file.read(container.FOLDER / "horn_double.vbinst")[1:]
+horns = Ensemble([Musician(*horn, channel=c) for c in (1, 2, 3, 3)], layout="square")      # or line, arc, two_rows
+played = horns.play({1: [Note(0, 2, 65)], 2: [Note(0, 2, 60)], 3: [Note(0, 2, 53)]})        # played.refused: the notes that were not
+room, library = ROOMS["chamber_hall"], Library()
+microphones = library.build(library.load("microphones", "chamber_ortf"))
+wav.write("horns.wav", played.in_room(room, microphones, (room.width / 2, 0.3 * room.length)))       # only=0: the first musician alone
 ```
 
 ## Tools

@@ -86,13 +86,17 @@ class RoomReverb:
     positions: [source, xyz] in metres. microphones: from `Setup.microphones` or `stereo_array`.
     levels: linear gains of the direct sound, image reflections and diffuse sound; all 1
     is the physical balance.
+    gains: what each source sends each way, when that is not the same all around: (direct [source, microphone],
+    images [source, microphone, image], diffuse field [source]).
     """
 
-    def __init__(self, room, positions, microphones, fs, levels=(1.0, 1.0, 1.0)):
+    def __init__(self, room, positions, microphones, fs, levels=(1.0, 1.0, 1.0), gains=None):
         self.room, self.fs = room, float(fs)
         self.microphones = tuple(microphones)
         self.positions = np.atleast_2d(np.asarray(positions, float))
         self.levels = np.array(levels, float)
+        shape = len(self.positions), len(self.microphones)
+        self.gains = tuple(np.broadcast_to(np.asarray(g, float), s) for g, s in zip(gains or (1.0, 1.0, 1.0), (shape, (*shape, IMAGES), shape[:1])))
         if not self.microphones:
             raise ValueError("at least one microphone is needed")
         for p in [*self.positions, *(m.position for m in self.microphones)]:
@@ -106,7 +110,7 @@ class RoomReverb:
         self._prepare_coherence()
         self._prepared = (
             self.direct_whole, self.direct_taps, self.image_whole, self.image_taps,
-            self.image_class, self.class_coef, self.mix,
+            self.image_class, self.class_coef, self.mix, self.gains[2].copy(),
             self.field_delay, self.field_gain, self.field_group, self.field_coef,
             self.late_delay, self.late_gain, self.late_coef,
             self.in_delay, IN_GAIN, self.out_delay, OUT_GAIN,
@@ -193,9 +197,9 @@ class RoomReverb:
             specular = (1 - self.room.scattering) ** (order / 2)
             second.append(np.linalg.norm(images - centre, axis=1)[order == 2])
             for m, mic in enumerate(self.microphones):
-                whole, taps = self._taps(position[None], mic, np.ones(1))
+                whole, taps = self._taps(position[None], mic, self.gains[0][s, m:m + 1])
                 self.direct_whole[s, m], self.direct_taps[s, m] = whole[0], taps[0]
-                self.image_whole[s, m], self.image_taps[s, m] = self._taps(images, mic, specular)
+                self.image_whole[s, m], self.image_taps[s, m] = self._taps(images, mic, specular * self.gains[1][s, m])
         speed = self.room.sound_speed
         self.mixing_time = float(np.median(second)) / speed
         # The diffuse field is shared: it starts when the direct sound of the farthest
