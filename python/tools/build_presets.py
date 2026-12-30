@@ -1,6 +1,6 @@
 """Writes the presets of the instruments from their definitions here."""
 from vibebrass.model.bore import Bore
-from vibebrass.model.instrument import Instrument, Lips
+from vibebrass.model.instrument import Instrument, Lips, SlideInstrument
 from vibebrass.presets import instruments, library
 
 # Cup, leadpipe, tube and bell: fitted so that the resonances 2 to 10 make a harmonic series, starting from usual sizes (tools/tune_bore.py).
@@ -11,9 +11,23 @@ TRUMPET = Instrument(
          tube_radius=5.83e-3, tube_length=0.5765, bell_length=0.5332, bell_radius=0.0615, bell_flare=0.577),
     Lips(), open_note=46, lowest=52, highest=84)
 
+# Trombones: fitted in the same way, from the usual sizes of a tenor with a bore of 13.9 mm and a bass with one of 14.3 mm.
+TENOR = SlideInstrument(
+    "trombone_tenor", "Tenor trombone",
+    Bore(cup_volume=7.17e-6, throat_radius=3.4e-3, throat_length=0.01, backbore_length=0.1, entry_radius=5.47e-3, leadpipe_length=0.182,
+         tube_radius=6.95e-3, tube_length=1.4712 + 0.12, bell_length=1.0177, bell_radius=0.108, bell_flare=0.763),
+    Lips(width=0.018), open_note=34, lowest=36, highest=74, slide_use=0.8, levels_db=(82.0, 88.0, 94.0, 100.0, 106.0))
+BASS = SlideInstrument(
+    "trombone_bass", "Bass trombone",
+    Bore(cup_volume=9.15e-6, throat_radius=3.75e-3, throat_length=0.01, backbore_length=0.0885, entry_radius=5.53e-3, leadpipe_length=0.2248,
+         tube_radius=7.14e-3, tube_length=1.3767 + 0.15, bell_length=1.0661, bell_radius=0.1207, bell_flare=0.75),
+    Lips(width=0.020), open_note=34, lowest=34, highest=70, slide_use=0.8, levels_db=(83.0, 89.0, 95.0, 101.0, 107.0), second_valve=4.0)
+
+PROVENANCE = "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model"
 DOCUMENTS = (
-    instruments.document(TRUMPET, "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model",
-                         "Three valves. Notes as they sound."),)
+    instruments.document(TRUMPET, PROVENANCE, "Three valves. Notes as they sound."),
+    instruments.document(TENOR, PROVENANCE, "Slide, and a thumb valve that lowers by a fourth."),
+    instruments.document(BASS, PROVENANCE, "Slide, and two thumb valves: F, G flat, and D with both."))
 
 if __name__ == "__main__":
     for doc in DOCUMENTS:

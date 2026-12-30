@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import fields as members
 
 from ..model.bore import Bore
-from ..model.instrument import LAYERS, Instrument, Lips
+from ..model.instrument import LAYERS, Instrument, Lips, SlideInstrument
 from .fields import Field, PresetError, check_fields, get, put
 
 
@@ -49,6 +49,13 @@ SOUND = (
     Field(("sound", "valve_noise_db"), "Valve noise at 1 m", "dB", 0.0, 80.0),
 )
 FIELDS = (("Bore", BORE), ("Lips", LIPS), ("Playing", PLAYING), ("Sound", SOUND))
+SLIDE = (
+    _mm(("slide", "slide_length_m"), "Tube given by the slide, all the way out", 0.5, 3.0, "Twice the travel."),
+    Field(("slide", "first_valve"), "Thumb valve", "semitones", 0.0, 7.0, help="0: none."),
+    Field(("slide", "second_valve"), "Second thumb valve", "semitones", 0.0, 7.0, help="0: none. With the first one down, both lengths add up."),
+    Field(("slide", "slide_noise_db"), "Slide noise at 1 m", "dB", 0.0, 80.0),
+)
+KINDS = {"valved": (Instrument, FIELDS), "slide": (SlideInstrument, (*FIELDS, ("Slide", SLIDE)))}
 UNITS = ("_kg_per_m2", "_m3", "_m", "_hz")
 
 
@@ -58,15 +65,16 @@ def _plain(name):
 
 def fields(doc):
     """[(title, fields)] of the form."""
-    return FIELDS
+    return KINDS[doc["parameters"]["kind"]][1]
 
 
 def build(doc):
     """`Instrument`, not calibrated."""
     p = doc["parameters"]
-    if p.get("kind") != "valved":
+    if p.get("kind") not in KINDS:
         raise PresetError(f"instruments of kind {p.get('kind')!r} are not supported by this version")
-    for _, group in FIELDS:
+    make, groups = KINDS[p["kind"]]
+    for _, group in groups:
         check_fields(group, p)
     play, sound = p["playing"], p["sound"]
     if play["lowest"] > play["highest"]:
@@ -74,12 +82,18 @@ def build(doc):
     if any(b <= a for a, b in zip(play["levels_db"], play["levels_db"][1:])):
         raise PresetError("the levels must grow from pp to ff")
 
-    def part(kind, group):
-        return kind(**{_plain(f.path[-1]): float(get(p, f.path)) for f in group})
+    def values(group):
+        return {_plain(f.path[-1]): float(get(p, f.path)) for f in group}
 
-    made = Instrument(doc["id"], doc["name"], part(Bore, BORE), part(Lips, LIPS), play["open_note"], play["lowest"], play["highest"],
+    def part(kind, group):
+        return kind(**values(group))
+
+    if p["kind"] == "slide" and p["slide"]["second_valve"] and not p["slide"]["first_valve"]:
+        raise PresetError("a second thumb valve needs a first one")
+    more = values(SLIDE) if p["kind"] == "slide" else {}
+    made = make(doc["id"], doc["name"], part(Bore, BORE), part(Lips, LIPS), play["open_note"], play["lowest"], play["highest"],
                       play["a4_hz"], play["slide_use"], sound["brassiness"], tuple(play["levels_db"]), play["level_slope_db"],
-                      sound["breath_noise"], sound["valve_noise_db"])
+                      sound["breath_noise"], sound["valve_noise_db"], **more)
     try:
         for note in made.notes:
             made.fingering(note)
@@ -90,9 +104,9 @@ def build(doc):
 
 def document(instrument, provenance, description=""):
     """The preset of an instrument."""
-    p = {"kind": "valved", "playing": {"levels_db": list(instrument.levels_db)}}
+    p = {"kind": instrument.kind, "playing": {"levels_db": list(instrument.levels_db)}}
     sources = {"bore": instrument.bore, "lips": instrument.lips}
-    for _, group in FIELDS:
+    for _, group in KINDS[instrument.kind][1]:
         for f in group:
             if f.path[-2:-1] == ("levels_db",):
                 continue

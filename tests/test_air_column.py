@@ -61,7 +61,7 @@ def test_the_loop_has_the_impedance_of_the_bore(trumpet, drop):
 
 def test_blocks_of_any_size_give_the_same_sound(trumpet):
     from vibebrass.calibration.notes import held_controls
-    controls, route = held_controls(trumpet, 70, 2, 2500.0, -30.0, 0.05, noise=0.02)
+    controls, route = held_controls(trumpet, 70 - trumpet.lowest, 2, 2500.0, -30.0, 0.05, noise=0.02)
     voice = Voice(trumpet.air, 0.012, 1.0)
     whole = voice.render(controls, route)[0]
     voice.reset()
@@ -76,6 +76,6 @@ def test_blocks_of_any_size_give_the_same_sound(trumpet):
 
 def test_silence_without_breath(trumpet):
     from vibebrass.calibration.notes import held_controls
-    controls, route = held_controls(trumpet, 70, 2, 2500.0, -30.0, 0.1, noise=0.02)
+    controls, route = held_controls(trumpet, 70 - trumpet.lowest, 2, 2500.0, -30.0, 0.1, noise=0.02)
     controls[kernel.MOUTH] = 0
     assert np.max(np.abs(Voice(trumpet.air, 0.012, 1.0).render(controls, route)[0])) < 1e-9

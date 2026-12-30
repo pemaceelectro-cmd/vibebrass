@@ -1,4 +1,4 @@
-"""A valved brass instrument and the lips that play it: what to finger, which pitch to expect, how to set the lips."""
+"""A brass instrument, with valves or a slide, and the lips that play it: what to finger, which pitch to expect, how to set the lips."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -63,9 +63,29 @@ class Instrument:
     breath_noise: float = 0.02
     valve_noise_db: float = 48.0        # sound pressure at 1 m of a valve that lands
 
+    kind = "valved"
+
     @property
     def notes(self):
         return range(self.lowest, self.highest + 1)
+
+    @cached_property
+    def ways(self):
+        """[(note, harmonic, route)], every way to play that is calibrated: first the usual one of each note, in order, then the others."""
+        return [(note, *self.fingering(note)) for note in self.notes]
+
+    @property
+    def routes(self):
+        """m added to the tube, for each response of the bell that is computed."""
+        return self.valve_lengths
+
+    def pressed(self, route):
+        """Numbers of the valves that are down."""
+        return set(VALVES[route])
+
+    def beyond(self, row):
+        """m, by which the tube of a way is longer than that of its route."""
+        return 0.0
 
     def fingering(self, note):
         """(harmonic, semitones added by the valves): the one that adds the least tube."""
@@ -98,9 +118,14 @@ class Instrument:
         f = harmonic * C / (2 * (self.sounding_length + self.valve_lengths[drop]))
         return 1200 * np.log2(f / equal_frequency(note, self.a4))
 
-    def frequency(self, note, equal=0.0):
-        """Hz. equal: 0, the natural pitch of the instrument; 1, equal temperament."""
-        return float(equal_frequency(note, self.a4) * 2 ** ((1 - equal) * self.natural_cents(note) / 1200))
+    def way_cents(self, row):
+        """`natural_cents` of a way."""
+        return self.natural_cents(self.ways[row][0])
+
+    def frequency(self, note, equal=0.0, row=None):
+        """Hz. equal: 0, the natural pitch of the instrument; 1, equal temperament. row: of `ways`, the usual one by default."""
+        cents = self.natural_cents(note) if row is None else self.way_cents(row)
+        return float(equal_frequency(note, self.a4) * 2 ** ((1 - equal) * cents / 1200))
 
     def level_db(self, note, layer):
         middle = 0.5 * (self.lowest + self.highest)
@@ -108,4 +133,94 @@ class Instrument:
 
     @cached_property
     def air(self):
-        return air_column.design(self.bore, self.valve_lengths)
+        return air_column.design(self.bore, self.routes)
+
+
+SLIDE_STEPS = 5                         # places of the slide for which the bell is computed: only the losses depend on it, the length is exact
+SLIDE_HARMONICS = (2, 3, 4, 5, 6, 7, 8, 9, 10)      # the 7th is of use, the slide corrects it
+FARTHEST_CENTS = 16.0                   # a way that is more out of tune, with the slide all the way in, is not used
+VALVE_COST = 2.0                        # a thumb valve is worth moving the slide by so many semitones less
+
+
+@dataclass(frozen=True)
+class SlideInstrument(Instrument):
+    """A trombone. `slide_use` is here the share of the error of the harmonics that the player corrects with the slide.
+
+    All the way in, the slide can only lower: the 5th harmonic then stays flat."""
+    slide_length: float = 1.36          # m of tube, twice the travel: a little more than the seventh position
+    first_valve: float = 5.0            # semitones added by the thumb valves, 0 for none
+    second_valve: float = 0.0
+    slide_noise_db: float = 34.0        # sound pressure at 1 m of a slide that moves fast
+
+    kind = "slide"
+
+    @cached_property
+    def thumb(self):
+        """[(valves, m)]: no valve, the first, the second, both."""
+        one, two = (self.sounding_length * (2 ** (v / 12) - 1) for v in (self.first_valve, self.second_valve))
+        return [((), 0.0)] + [((1,), one)] * (self.first_valve > 0) + [((2,), two), ((1, 2), one + two)] * (self.second_valve > 0)
+
+    @cached_property
+    def _found(self):
+        """{note: [(cost, harmonic, valves, m of slide, cents)]}, the usual way first."""
+        out = {}
+        for note in self.notes:
+            target, rows = float(equal_frequency(note, self.a4)), []
+            for valves, (_, added) in enumerate(self.thumb):
+                tube = self.sounding_length + added
+                for n in SLIDE_HARMONICS:
+                    shut = 1200 * np.log2(n * C / (2 * tube) / target)          # with the slide all the way in
+                    error = shut - 100 * round(shut / 100)
+                    cents = min((1 - self.slide_use) * error, shut)
+                    slide = max(n * C / (2 * target * 2 ** (cents / 1200)) - tube, 0.0)
+                    if cents > -FARTHEST_CENTS and slide <= self.slide_length:
+                        rows.append((max(shut, 0) / 100 + VALVE_COST * len(self.thumb[valves][0]), n, valves, slide, cents))
+            out[note] = sorted(rows)
+        return out
+
+    @cached_property
+    def _rows(self):
+        """As `ways`, whole. The others have one valve down at most."""
+        for note, found in self._found.items():
+            if not found:
+                raise OutOfRange(f"{self.name}: no position for note {note}")
+        first = [(note, *found[0]) for note, found in self._found.items()]
+        return first + [(note, *w) for note, found in self._found.items() for w in found[1:] if len(self.thumb[w[2]][0]) < 2]
+
+    @cached_property
+    def _grid(self):
+        return np.linspace(0, self.slide_length, SLIDE_STEPS)
+
+    @cached_property
+    def routes(self):
+        return np.array([added + x for _, added in self.thumb for x in self._grid])
+
+    def _route(self, valves, slide):
+        return valves * SLIDE_STEPS + int(np.argmin(np.abs(self._grid - slide)))
+
+    @cached_property
+    def ways(self):
+        return [(note, n, self._route(valves, slide)) for note, _, n, valves, slide, _ in self._rows]
+
+    def fingering(self, note):
+        """(harmonic, route)."""
+        if not self.lowest <= note <= self.highest or note != int(note):
+            raise OutOfRange(f"{self.name}: note {note} is outside {self.lowest} to {self.highest}")
+        return self.ways[int(note) - self.lowest][1:]
+
+    def pressed(self, route):
+        return set(self.thumb[route // SLIDE_STEPS][0])
+
+    def slide(self, row):
+        """m of tube given by the slide."""
+        return self._rows[row][4]
+
+    def beyond(self, row):
+        return self.slide(row) - self._grid[self.ways[row][2] % SLIDE_STEPS]
+
+    def natural_cents(self, note):
+        self.fingering(note)
+        return self.way_cents(int(note) - self.lowest)
+
+    def way_cents(self, row):
+        return self._rows[row][5]

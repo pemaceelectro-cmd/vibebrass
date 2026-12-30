@@ -31,7 +31,7 @@ def test_presets_load_and_are_in_canonical_form(library):
 
 @pytest.mark.parametrize("path, value, message", [
     (("bore", "cup_volume_m3"), -1.0, "Cup volume"), (("bore", "bell_flare"), None, "missing"), (("lips", "tension"), "a lot", "number"),
-    (("playing", "lowest"), 90, "above the highest"), (("playing", "lowest"), 51, "no fingering"), (("kind",), "slide", "not supported"),
+    (("playing", "lowest"), 90, "above the highest"), (("playing", "lowest"), 51, "no fingering"), (("kind",), "keys", "not supported"),
     (("playing", "levels_db"), [80, 86, 85, 98, 104], "must grow")])
 def test_a_wrong_preset_is_refused(library, path, value, message):
     doc = library.load("instrument", "trumpet_bb")

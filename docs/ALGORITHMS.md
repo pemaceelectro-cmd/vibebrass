@@ -1,7 +1,9 @@
-# How the trumpet works
+# How the instruments work
 
-All figures were measured on this code on 2026-12-30, on a cloud machine with 4 cores. Nobody had listened to the sound when this was written:
-the lips and the levels were set by measurement, not by ear.
+All figures were measured on this code on 2026-12-30, on a cloud machine with 4 cores. The lips and the levels
+were set by measurement; the trumpet was then listened to and its slurs corrected. Nobody had listened to the trombones when this was written.
+
+The figures are those of the trumpet. [What is different in a trombone](#trombones) is at the end.
 
 ## Model
 
@@ -54,7 +56,8 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
   as a player does without the instrument: their opening at rest swings for a few periods, until the tube answers. They also part from closed, lose less energy at first,
   and get a push of breath. Time to 80 % of the level, mf: 60 ms at most (E3), 52 ms on C4, 25 ms on B flat 4, 12 ms on C6. The start is up to 5 dB louder than the held note.
   A legato phrase starts without the push and the firmer lips, so more softly and a little later.
-- **Short notes** last at least the time that they need to speak, or their written length.
+- **Short notes** last at least the time that they need to speak, or their written length. Staccato and staccatissimo reach the level of normal notes, within
+  2.5 dB, and accents are about 2.5 dB louder.
 - **Slurs.** When the harmonic changes, the lips buzz on the new note and the valves fade from one length to the other. When it does not, the length glides instead: two lengths
   heard at once can cancel the harmonic that the lips hold. All 1272 slurs of up to an octave, at p and f, reach the right note. The breath eases at the change, by a
   fifth or, when the harmonic changes, by 30 %, and comes back over 40 ms; the buzz grows over 5 ms, and is weaker when soft. A stronger or sudden buzz fills the gap better but its
@@ -73,8 +76,34 @@ the reflections, since a bell sends its high notes forward. Bells are taken as p
 
 About 4 % of a core for one player, without the room.
 
+## Trombones
+
+A tenor with one thumb valve (F) and a bass with two (F, G flat, and D with both). Same model, same rules for the lips; what follows is what changes.
+
+- **Bore.** Fitted like that of the trumpet, from the usual sizes of a 13.9 mm and a 14.3 mm tenor and bass. The resonances 3 to 10 are within 35 cents of a
+  harmonic series, the second is about 45 cents lower, and the first far too low. The bell is twice as long, so its responses are too: 1536 taps for what comes back,
+  1024 for what is heard, less the first part of the travel.
+- **Slide** (`SlideInstrument` in `model/instrument.py`). Its length is continuous, up to 1.36 m of tube: the seventh position is 62 cm out, and there is a little more.
+  The response of the bell, which holds the losses of the whole way, is computed for 5 places of the slide per combination of valves, and the nearest is used.
+  The part of the slide that is out does not make the wave steeper; the low positions are therefore a little less brassy than they should be.
+- **Positions.** Each note takes the harmonic and valves that move the slide the least, a valve being worth two semitones. The 7th harmonic is used, in short positions.
+  `slide_use` is how much of the error of a harmonic the slide corrects: 80 %, by assumption. All the way in it cannot: D4 and D5 stay 14 cents flat.
+- **Calibration.** Tenor C2 to D5, bass B flat 1 to B flat 4, pp to ff, all within 1.2 cents and 0.5 dB. The other ways to play each note, with one valve
+  at most, are calibrated as well, for the glissandos: 6 of them do not speak and are not used. Pressures from 0.9 to 6.6 kPa.
+- **Attacks.** Time to 70 % of the level: 50 ms in the middle case, 107 ms at most (B flat 1, ff).
+- **Glissando.** A note marked `glissando` slides to the next one, which must touch it, and arrives when that one starts. Both are played on one harmonic with the same valves, so
+  an interval of more than six semitones is impossible, and some smaller ones are too, as on the real instrument. The first note is then slurred to the second, and
+  `Player.broken_glissandos` reports it. The level dips by 3.5 dB at most.
+- **Slurs.** When only the slide moves, it takes 45 ms and 45 ms more per metre of tube, while the breath eases: a short smear remains. Leaps have their own settings
+  (`SLIDE_LEAPS` in `performance/player.py`), softer in a scale. In a slurred scale of two octaves nothing stands out by more than 3 dB, and holes stay under 20 ms. Wide slurs in the
+  low register are the weak point: the level can stay 6 dB down for about 0.1 s, and a few low notes swell by 4 to 7 dB when they take over.
+- **Noise.** The slide makes a soft breeze that follows its speed, 34 dB at 1 m; the valves knock.
+- **Load.** About 4 % of a core for one player, without the room.
+
 ## Missing
 
-- The other instruments, the mutes, flutter tonguing, falls and doits, ensembles, scores, the editor, the plug-in.
+- Pedal notes of the trombones.
+
+- The horn, the tuba, the mutes, flutter tonguing, falls and doits, ensembles, scores, the editor, the plug-in.
 - The noise of the breath taken between phrases.
 - An ear: brightness, attacks, noises and levels have to be judged by listening.

@@ -2,8 +2,8 @@
 
 Brass instruments computed, not sampled: lips, mouthpiece, tube and bell, simulated sample by sample.
 
-This is the reference engine, in Python with Numba. **So far it plays one instrument, a trumpet in B flat.** Trombones, horn, tuba, mutes,
-ensembles, scores, the editor and the plug-in come next.
+This is the reference engine, in Python with Numba. **So far it plays a trumpet in B flat, a tenor trombone and a bass
+trombone, with the glissando of their slide.** Horn, tuba, mutes, ensembles, scores, the editor and the plug-in come next.
 
 ## Get started
 
@@ -16,7 +16,7 @@ pip install -e "python[dev]"
 python python/tools/render_samples.py out
 ```
 
-The last line writes eight WAV files, 48 kHz and 24 bits, in the folder `out`. The first run compiles the engine, which takes a little longer.
+The last line writes 18 WAV files, 48 kHz and 24 bits, in the folder `out`. The first run compiles the engine, which takes a little longer.
 
 ```python
 from vibebrass import wav
@@ -33,8 +33,8 @@ wav.write("two_notes.wav", wav.to_file_rate(sound))
 
 | `python python/tools/…` | |
 |---|---|
-| `render_samples.py [folder]` | The listening samples |
-| `export_instrument.py trumpet_bb` | Calibrates every note of a preset, and writes `instruments/*.vbinst`. Run it after a change of the preset or of the engine |
+| `render_samples.py [folder] [--only trombone]` | The listening samples |
+| `export_instrument.py trumpet_bb` | Calibrates every note of a preset, and writes `instruments/*.vbinst`. Run it after a change of the preset or of the engine. The trombones take one to two minutes each |
 | `build_presets.py` | Writes the instrument presets from their definitions |
 | `tune_bore.py trumpet_bb` | Fits the bore to a harmonic series |
 | `measure_load.py` | Load of the engine |
