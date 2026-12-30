@@ -1,4 +1,4 @@
-"""A brass instrument, with valves or a slide, and the lips that play it: what to finger, which pitch to expect, how to set the lips."""
+"""A brass instrument, with valves, a slide, or the two sides of a double horn, and the lips that play it: what to finger, which pitch to expect, how to set the lips."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,7 +7,7 @@ from functools import cached_property
 import numpy as np
 
 from ..dsp import air_column
-from .bore import C, Bore
+from .bore import C, Bore, Hand
 
 # Semitones below the open tube -> valves, by number. The usual fingerings: 1 lowers by a tone, 2 by a semitone, 3 by a tone and a half.
 VALVES = ((), (2,), (1,), (1, 2), (2, 3), (1, 3), (1, 2, 3))
@@ -27,7 +27,7 @@ def equal_frequency(note, a4=440.0):
 class Lips:
     """How a player sets the lips, whatever the note.
 
-    With f the note, the lips resonate at a share of f and have a mass per area of `mass` (REFERENCE / f). They are opened at rest by
+    With f the note, the lips resonate at a share of f and have a mass per area of `mass` (REFERENCE / f) ** `mass_slope`. They are opened at rest by
     `tension` times the displacement that the pressure of the mouth gives them. The share falls from pp to ff: lower lips open more, for
     a brighter sound."""
     ratio_soft: float = 0.79
@@ -36,13 +36,14 @@ class Lips:
     tension: float = 0.25
     quality: float = 12.0
     width: float = 0.012                # m
+    mass_slope: float = 1.0             # above 1: heavier lips for the low notes, lighter ones for the high notes
 
     REFERENCE = 233.08
 
     def settings(self, f, pressure, layer, lift=0.0):
         """(frequency Hz, opening m, mass per area kg/m2). layer: 0 is pp, 4 is ff. lift: added to the share for a note that asks for it."""
         own = f * (lift + self.ratio_soft + (self.ratio_loud - self.ratio_soft) * layer / (len(LAYERS) - 1))
-        mass = self.mass * self.REFERENCE / f
+        mass = self.mass * (self.REFERENCE / f) ** self.mass_slope
         return own, self.tension * pressure / (mass * (2 * np.pi * own) ** 2), mass
 
 
@@ -127,7 +128,14 @@ class Instrument:
         cents = self.natural_cents(note) if row is None else self.way_cents(row)
         return float(equal_frequency(note, self.a4) * 2 ** ((1 - equal) * cents / 1200))
 
-    def level_db(self, note, layer):
+    def stopped_row(self, note):
+        """Row of `ways` of a note with the hand closing the bell."""
+        raise OutOfRange(f"{self.name}: no note can be stopped by hand")
+
+    def stopped(self, route):
+        return False
+
+    def level_db(self, note, layer, row=None):
         middle = 0.5 * (self.lowest + self.highest)
         return float(np.interp(layer, range(len(LAYERS)), self.levels_db)) + self.level_slope_db * (note - middle) / 12
 
@@ -224,3 +232,102 @@ class SlideInstrument(Instrument):
 
     def way_cents(self, row):
         return self._rows[row][5]
+
+
+SHORT_HARMONICS = (2, 3, 4, 6, 8, 9, 12)            # of the B flat side: its 5th and 10th are avoided, the usual fingerings have better ones
+LONG_HARMONICS = (2, 3, 4, 5, 6, 8, 9, 10, 12)      # of the F side
+THUMB = 4                                           # number of the valve that changes side
+
+
+@dataclass(frozen=True)
+class HornInstrument(Instrument):
+    """A double horn: `open_note` and the bore are those of the B flat side, the F side has more tube. The right hand is in the bell.
+
+    When it closes the bell the notes come a semitone above their fingering: they are played on the F side, fingered a semitone lower."""
+    long_note: float = 29.0             # MIDI note of the fundamental of the F side
+    long_tube: float = 1.0              # m added by the F side
+    short_low: int = 42                 # the B flat side plays from here to short_high,
+    short_high: int = 46
+    short_above: int = 61               # and from here up; the F side plays the others
+    stopped_lowest: int = 53
+    stopped_highest: int = 72
+    stopped_db: float = -10.0           # level of the stopped notes against the open ones
+    hand_distance: float = 0.12         # m, from the open end
+    hand_length: float = 0.12
+    hand_open_radius: float = 0.0376
+    hand_stopped_radius: float = 0.007
+
+    kind = "horn"
+
+    @property
+    def hand(self):
+        return Hand(self.hand_distance, self.hand_length, self.hand_open_radius, self.hand_stopped_radius)
+
+    @cached_property
+    def _sides(self):
+        """The two horns, as instruments with three valves: B flat, F."""
+        rest = dict(id=self.id, name=self.name, bore=self.bore, lips=self.lips, lowest=self.lowest, highest=self.highest, a4=self.a4, slide_use=self.slide_use)
+        return tuple(Instrument(open_note=note, **rest) for note in (self.open_note, self.long_note))
+
+    def _side(self, note):
+        return 0 if self.short_low <= note <= self.short_high or note >= self.short_above else 1
+
+    def _finger(self, note, side):
+        found = [(round(self._sides[side].open_note + 12 * np.log2(n)) - note, n) for n in (SHORT_HARMONICS, LONG_HARMONICS)[side]]
+        found = [(drop, n) for drop, n in found if 0 <= drop < len(VALVES)]
+        if not found:
+            raise OutOfRange(f"{self.name}: no fingering for note {note}")
+        drop, harmonic = min(found)
+        return harmonic, drop
+
+    @cached_property
+    def routes(self):
+        """The B flat side, the F side, and the F side stopped."""
+        short, long = (side.valve_lengths for side in self._sides)
+        return np.r_[short, self.long_tube + long, self.long_tube + long]
+
+    def pressed(self, route):
+        return set(VALVES[route % len(VALVES)]) | ({THUMB} if route < len(VALVES) else set())
+
+    def stopped(self, route):
+        return route >= 2 * len(VALVES)
+
+    def fingering(self, note):
+        """(harmonic, route)."""
+        if not self.lowest <= note <= self.highest or note != int(note):
+            raise OutOfRange(f"{self.name}: note {note} is outside {self.lowest} to {self.highest}")
+        side = self._side(note)
+        harmonic, drop = self._finger(note, side)
+        return harmonic, side * len(VALVES) + drop
+
+    @cached_property
+    def ways(self):
+        usual = [(note, *self.fingering(note)) for note in self.notes]
+        for note in range(self.stopped_lowest, self.stopped_highest + 1):
+            harmonic, drop = self._finger(note - 1, 1)
+            usual.append((note, harmonic, 2 * len(VALVES) + drop))
+        return usual
+
+    def stopped_row(self, note):
+        if not self.stopped_lowest <= note <= self.stopped_highest or note != int(note):
+            raise OutOfRange(f"{self.name}: stopped note {note} is outside {self.stopped_lowest} to {self.stopped_highest}")
+        return len(self.notes) + int(note) - self.stopped_lowest
+
+    def natural_cents(self, note):
+        self.fingering(note)
+        return self.way_cents(int(note) - self.lowest)
+
+    def way_cents(self, row):
+        """The hand is taken as raising by an exact semitone."""
+        note, harmonic, route = self.ways[row]
+        side = self._sides[min(route // len(VALVES), 1)]
+        f = harmonic * C / (2 * (side.sounding_length + side.valve_lengths[route % len(VALVES)]))
+        return 1200 * np.log2(f / equal_frequency(note - self.stopped(route), self.a4))
+
+    def level_db(self, note, layer, row=None):
+        closed = row is not None and self.stopped(self.ways[row][2])
+        return super().level_db(note, layer) + closed * self.stopped_db
+
+    @cached_property
+    def air(self):
+        return air_column.design(self.bore, self.routes, self.hand, [self.stopped(k) for k in range(len(self.routes))])

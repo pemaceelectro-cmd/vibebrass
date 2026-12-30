@@ -45,6 +45,15 @@ class Leap:
 STEP = 3                                # semitones
 SLIDE_LEAPS = {"step up": Leap(1.0, 0.5, 0.030, 0.020), "step down": Leap(2.0, 0.5, 0.030, 0.020),
                "up": Leap(2.0, 0.5, 0.020, 0.010), "down": Leap(3.0, 0.5, 0.010, 0.010), "valve": Leap(1.5, 0.5, 0.030, 0.020)}
+# Of a horn: in the low notes a tube that gets shorter fades; above, it glides, slowly and with little breath, or it would swell. It also glides in a
+# step down to the 4th harmonic or above: two lengths heard at once sometimes stop it.
+HORN_LEAPS = {"step up": Leap(2.0, 0.0, 0.020, 0.020), "step down": Leap(3.0, 0.5, 0.030, 0.020),
+              "up": Leap(2.1, 0.5, 0.020, 0.010), "down": Leap(3.0, 0.5, 0.010, 0.010), "valve": Leap(1.2, 0.5, 0.040, 0.030),
+              "glide": Leap(0.0, 0.6, 0.060, 0.030), "glide down": Leap(1.8, 0.75, 0.025, 0.020),
+              # From a stopped note, which takes far more breath than an open one.
+              "stopped up": Leap(1.7, 0.8, 0.030, 0.010), "stopped down": Leap(3.0, 0.8, 0.030, 0.010), "opened": Leap(1.0, 0.9, 0.050, 0.010)}
+STOPPED_BUZZ = 2.0                      # factor on the buzz of the lips after the tongue: on a stopped note, it is all the help that they get
+LEAPS = {"slide": SLIDE_LEAPS, "horn": HORN_LEAPS}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -76,6 +85,7 @@ class Note:
     pitch: int                          # MIDI note, as it sounds
     layer: float = 2.0                  # 0 is pp, 1 p, 2 mf, 3 f, 4 ff
     articulation: str = "normal"
+    stopped: bool = False               # by the hand in the bell: only on a horn
 
 
 @dataclass(frozen=True)
@@ -117,12 +127,12 @@ def marked_slurred(note):
     return note.articulation in ("legato", "glissando")
 
 
-def segments(notes, least=lambda pitch: 0.0):
+def segments(notes, least=lambda note: 0.0):
     """What a player of one note at a time does with notes that overlap: the last one wins, and the one before comes back if it is still held.
-    least: s, the shortest sound of a pitch, unless the written note is shorter."""
+    least: s, the shortest sound of a note, unless the written note is shorter."""
     def stop(n):
         whole = ARTICULATIONS["normal"].length * n.duration
-        return n.start + max(ARTICULATIONS[n.articulation].length * n.duration, min(whole, least(n.pitch)))
+        return n.start + max(ARTICULATIONS[n.articulation].length * n.duration, min(whole, least(n)))
 
     held = [(n.start, stop(n), n) for n in notes if n.duration > 0]
     held.sort(key=lambda h: h[0])
@@ -189,13 +199,18 @@ class Player:
     def __init__(self, instrument, calibration, style=Style()):
         self.instrument, self.calibration, self.style = instrument, calibration, style
 
+    def _row(self, note):
+        """Of `instrument.ways`, the usual one of a note; OutOfRange if the instrument does not have it."""
+        self.instrument.fingering(note.pitch)
+        return self.instrument.stopped_row(note.pitch) if note.stopped else note.pitch - self.instrument.lowest
+
     def _ways(self, line):
         """(row of `instrument.ways` of each segment, whether each is reached by a glissando).
 
         The notes of a glissando are played on one harmonic and with the same valves: the slide does the rest. Each is the usual way of its
         note, unless a neighbour asks for another. When no way joins two notes, or when they do not touch, the first is slurred to the second."""
         i = self.instrument
-        rows, slid = [s.note.pitch - i.lowest for s in line], [False] * len(line)
+        rows, slid = [self._row(s.note) for s in line], [False] * len(line)
         others = {}
         for row, (note, harmonic, route) in enumerate(i.ways):
             if self.calibration.pressure[row].min() > 0:
@@ -244,14 +259,14 @@ class Player:
 
     def _line(self, notes):
         """(segments, refused notes)."""
-        i, played, refused = self.instrument, [], []
+        played, refused = [], []
         for note in notes:
             try:
-                i.fingering(note.pitch)
+                self._row(note)
                 played.append(note)
             except OutOfRange:
                 refused.append(note)
-        return segments(played, lambda pitch: 0.05 + 0.7 * self.calibration.rise[pitch - i.lowest, 2]), refused       # time to speak
+        return segments(played, lambda note: 0.05 + 0.7 * self.calibration.rise[self._row(note), 2]), refused       # time to speak
 
     def controls(self, notes, breath=None, wheel=None, tail=0.5):
         """(controls, route, refused notes, [Move]).
@@ -294,16 +309,26 @@ class Player:
             pressure, own, opening, mass, delay = self._targets(ways[k], layer, cents[here])
             _, harmonic, drop = i.ways[ways[k]]
             _, held, was = i.ways[ways[k - 1]]
+            rises = k > 0 and s.note.pitch > line[k - 1].note.pitch
             # A tube that gets longer by a valve glides too, since the two lengths heard at once cancel. One that gets shorter would swell: it fades.
-            same = k > 0 and harmonic == held and (i.kind == "valved" or i.pressed(drop) == i.pressed(was) or s.note.pitch < line[k - 1].note.pitch)
-            leap = Leap(style.slur_buzz, style.leap_ease, style.valve, style.slur)
-            if k and i.kind == "slide":
+            same = k > 0 and harmonic == held and i.stopped(drop) == i.stopped(was) and (
+                i.kind == "valved" or i.pressed(drop) == i.pressed(was) or not rises or i.kind == "horn" and harmonic > 2)
+            leap, gliding = Leap(style.slur_buzz, style.leap_ease, style.valve, style.slur), False
+            if k and i.kind in LEAPS:
                 near = "step " if abs(s.note.pitch - line[k - 1].note.pitch) <= STEP else ""
-                leap = SLIDE_LEAPS["valve" if harmonic == held else near + ("up" if harmonic > held else "down")]
+                leap = LEAPS[i.kind]["valve" if harmonic == held else near + ("up" if harmonic > held else "down")]
+                if leap is HORN_LEAPS["step down"] and harmonic > 3:
+                    leap, gliding = HORN_LEAPS["glide down"], True
+            eased = same and rises and i.kind == "horn"
+            if eased:
+                leap = HORN_LEAPS["glide"]
+            if k and i.kind == "horn" and i.stopped(was) and not same:
+                gliding = False
+                leap = HORN_LEAPS["opened" if not i.stopped(drop) else "stopped up" if rises else "stopped down"]
             travel = abs(i.slide(ways[k]) - i.slide(ways[k - 1])) if k and i.kind == "slide" else 0.0
-            glide = s.start - t[first] if slid[k] else style.slide_time + style.slide_pace * travel if i.kind == "slide" else style.glide
+            glide = leap.tube if eased else s.start - t[first] if slid[k] else style.slide_time + style.slide_pace * travel if i.kind == "slide" else style.glide
             if s.slurred:
-                x = _smooth((t[here] - t[first]) / (glide if slid[k] or same and i.kind == "slide" else leap.lips))
+                x = _smooth((t[here] - t[first]) / (glide if slid[k] or same and i.kind == "slide" else style.slur if same and not eased else leap.lips))
                 for row, value in zip(rows, (own, opening, mass)):
                     c[row, here] = c[row, here] ** (1 - x) * value ** x
                 c[kernel.MOUTH, here] += x * (pressure - c[kernel.MOUTH, here])
@@ -321,7 +346,7 @@ class Player:
                 c[kernel.DELAY_A + slot, here] = delay
                 route[slot, here] = drop
                 x = _smooth((t[here] - t[first] - 1 / RATE) / (glide if s.slurred and same else leap.tube if s.slurred else style.valve))
-                if s.slurred and same:          # the lips hold the harmonic: the length glides, since two lengths at once would stop it
+                if s.slurred and (same or gliding):         # the lips hold the harmonic: the length glides, since two lengths at once would stop it
                     old = kernel.DELAY_A + 1 - slot
                     both = c[old, here] ** (1 - x) * delay ** x
                     c[old, here] = c[kernel.DELAY_A + slot, here] = both
@@ -337,18 +362,19 @@ class Player:
             # Tongue. A glissando has none, and its lips stay on their harmonic.
             on = here[:0] if slid[k] else here[t[here] >= s.start]
             help_ = np.clip(self.calibration.rise[ways[k], 2] / HELPED, 0.2, 1.0)       # high notes speak at once
+            urge = 0.0 if s.note.stopped else help_         # a stopped bell answers so soon that more would throw the note to another harmonic
             since = t[on] - s.start
             if s.slurred:
                 buzz, lasts = 0.0 if same else help_ * leap.buzz * (0.5 + 0.25 * s.note.layer) * _smooth(since / SLUR_BUZZ_RISE), \
-                    max(SLUR_BUZZ_TIME, PERIODS / i.frequency(s.note.pitch) if i.kind == "slide" else 0.0)
+                    max(SLUR_BUZZ_TIME, PERIODS / i.frequency(s.note.pitch) if i.kind in LEAPS else 0.0)
             else:
-                buzz, lasts = help_ * a.buzz, BUZZ_TIME
+                buzz, lasts = help_ * a.buzz * (STOPPED_BUZZ if s.note.stopped else 1.0), BUZZ_TIME
             c[kernel.LIP_OPENING, on] *= 1 + buzz * np.exp(-since / lasts) * np.sin(2 * np.pi * i.frequency(s.note.pitch, style.equal, ways[k]) * since)
             if s.slurred:
-                gate[on] = 1 - (style.slur_ease if same else leap.ease) * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / EASE_BACK)
+                gate[on] = 1 - (style.slur_ease if same and not eased else leap.ease) * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / EASE_BACK)
             else:
-                gate[on] = _smooth(since / a.attack) * (1 + help_ * a.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME))
-                quality[on] = i.lips.quality * a.firm ** (help_ * np.exp(-since / FIRM_TIME))
+                gate[on] = _smooth(since / a.attack) * (1 + urge * a.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME))
+                quality[on] = i.lips.quality * a.firm ** (urge * np.exp(-since / FIRM_TIME))
                 c[kernel.LIP_OPENING, here[t[here] < s.start]] = 0.0
             if following is None or not following.slurred:
                 off = here[t[here] >= s.stop - a.release]

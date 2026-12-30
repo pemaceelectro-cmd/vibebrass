@@ -22,8 +22,8 @@ from . import measure
 SECONDS, HELD = 0.7, 0.3                # of a trial, and its end that is measured
 TRIALS = 14
 PITCH_CENTS, LEVEL_DB = 1.0, 0.3        # good enough
-SLUR_CENTS = 8.0
-LIFTS = (0.0, 0.02, 0.04, 0.06, -0.02, 0.08, 0.10)     # tried in turn
+SLUR_CENTS = 10.0
+LIFTS = (0.0, 0.02, 0.04, 0.06, -0.02, 0.08, 0.10, 0.03, 0.05)     # tried in turn
 WORST_CENTS, WORST_DB, LARGEST_TRIM, LARGEST_STEP = 3.0, 1.0, 120.0, 60.0     # a note beyond these is on another harmonic, or does not hold
 
 
@@ -73,7 +73,7 @@ def play(instrument, row, layer, pressure, trim, seconds=SECONDS, **kw):
 
 def _search(instrument, row, layer, pressure, trim, equal=0.0, lift=0.0):
     """Best setting found: (pressure, trim, cents, dB, centroid, rise)."""
-    f, wanted = _frequency(instrument, row, equal), instrument.level_db(instrument.ways[row][0], layer)
+    f, wanted = _frequency(instrument, row, equal), instrument.level_db(instrument.ways[row][0], layer, row)
     best, slope = None, 20.0            # dB per decade of pressure
     past = None
     for _ in range(TRIALS):
@@ -98,15 +98,15 @@ def _search(instrument, row, layer, pressure, trim, equal=0.0, lift=0.0):
     return best and best[1:]
 
 
-def _holds_after_slur(instrument, row, layer, found, lift, other=0.9):
-    """Whether the note comes when the lips rise to it from `other` times their frequency, as in a slur from a lower harmonic."""
+def _off_after_slur(instrument, row, layer, found, lift, other=0.9):
+    """Cents by which the note is missed when the lips rise to it from `other` times their frequency, as in a slur from a lower harmonic."""
     controls, route = held_controls(instrument, row, layer, found[0], found[1], 0.7, lift=lift)
     t = np.arange(controls.shape[1]) * kernel.HOP / FS
     controls[kernel.LIP_FREQUENCY] *= other ** np.clip(1 - (t - 0.3) / 0.02, 0, 1)
     cup = Voice(instrument.air, instrument.lips.width, instrument.brassiness).render(controls, route)[1]
     f = _frequency(instrument, row)
     heard, steady = measure.pitch(cup[-int(0.2 * FS):], FS, f)
-    return steady > 0.9 and abs(measure.cents(max(heard, 1.0), f)) < SLUR_CENTS
+    return abs(measure.cents(max(heard, 1.0), f)) if steady > 0.9 else np.inf
 
 
 def calibrate(instrument, tell=None, workers=None, notes=None, layers=range(len(LAYERS))):
@@ -123,14 +123,18 @@ def calibrate(instrument, tell=None, workers=None, notes=None, layers=range(len(
                 return None
             settings.append(found)
             pressure, trim = found[0] * 1.5, found[1]
-        if not all(_holds_after_slur(instrument, row, layer, found, lift) for layer, found in zip(layers, settings)):
-            return None
-        return settings
+        return settings, max(_off_after_slur(instrument, row, layer, found, lift) for layer, found in zip(layers, settings))
 
     def one(row):
+        near = []
         for lift in LIFTS:
-            if (settings := attempt(row, lift)) is not None:
-                return settings, lift
+            if (found := attempt(row, lift)) is not None:
+                if found[1] < SLUR_CENTS:
+                    return found[0], lift
+                near.append((found[1], lift, found[0]))
+        if near:                        # it speaks after the tongue; a slur has the buzz of the lips to help it (performance/player.py)
+            _, lift, settings = min(near)
+            return settings, lift
         if row >= len(instrument.notes):
             return [(0.0,) * 6] * len(layers), 0.0           # another way of a note, which will not be used
         raise CalibrationError(f"{instrument.name}: note {instrument.ways[row][0]} does not speak at every dynamic")

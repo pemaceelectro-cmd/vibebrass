@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import fields as members
 
 from ..model.bore import Bore
-from ..model.instrument import LAYERS, Instrument, Lips, SlideInstrument
+from ..model.instrument import LAYERS, HornInstrument, Instrument, Lips, SlideInstrument
 from .fields import Field, PresetError, check_fields, get, put
 
 
@@ -32,6 +32,7 @@ LIPS = (
     Field(("lips", "tension"), "Opening at rest", low=0.02, high=2.0, help="Against the displacement that the breath gives."),
     Field(("lips", "quality"), "Lip quality factor", low=3.0, high=40.0),
     _mm(("lips", "width_m"), "Lip width", 5e-3, 0.03),
+    Field(("lips", "mass_slope"), "Lip mass against the pitch", low=0.5, high=2.0, help="1: as the wavelength. More: heavier for the low notes."),
 )
 PLAYING = (
     Field(("playing", "open_note"), "Fundamental of the open tube", kind="note", low=12, high=72),
@@ -55,7 +56,24 @@ SLIDE = (
     Field(("slide", "second_valve"), "Second thumb valve", "semitones", 0.0, 7.0, help="0: none. With the first one down, both lengths add up."),
     Field(("slide", "slide_noise_db"), "Slide noise at 1 m", "dB", 0.0, 80.0),
 )
-KINDS = {"valved": (Instrument, FIELDS), "slide": (SlideInstrument, (*FIELDS, ("Slide", SLIDE)))}
+HORN = (
+    Field(("horn", "long_note"), "Fundamental of the F side", kind="note", low=12, high=72),
+    _mm(("horn", "long_tube_m"), "Tube added by the F side", 0.2, 3.0),
+    Field(("horn", "short_low"), "B flat side in the low notes, from", kind="note", low=12, high=108),
+    Field(("horn", "short_high"), "to", kind="note", low=12, high=108),
+    Field(("horn", "short_above"), "B flat side in the high notes, from", kind="note", low=12, high=108),
+    Field(("horn", "stopped_lowest"), "Lowest stopped note", kind="note", low=12, high=108),
+    Field(("horn", "stopped_highest"), "Highest stopped note", kind="note", low=12, high=108),
+    Field(("horn", "stopped_db"), "Level of the stopped notes", "dB", -24.0, 6.0, help="Against the open ones."),
+)
+HAND = (
+    _mm(("hand", "hand_distance_m"), "Hand, distance from the open end", 0.03, 0.3),
+    _mm(("hand", "hand_length_m"), "Hand, length", 0.03, 0.3),
+    _mm(("hand", "hand_open_radius_m"), "Opening beside the hand, radius", 0.01, 0.1, "Of a circle of the same area."),
+    _mm(("hand", "hand_stopped_radius_m"), "Leak of the stopped bell, radius", 5e-4, 0.01, "Larger: louder and duller."),
+)
+KINDS = {"valved": (Instrument, FIELDS), "slide": (SlideInstrument, (*FIELDS, ("Slide", SLIDE))),
+         "horn": (HornInstrument, (*FIELDS, ("Horn", HORN), ("Hand", HAND)))}
 UNITS = ("_kg_per_m2", "_m3", "_m", "_hz")
 
 
@@ -83,20 +101,21 @@ def build(doc):
         raise PresetError("the levels must grow from pp to ff")
 
     def values(group):
-        return {_plain(f.path[-1]): float(get(p, f.path)) for f in group}
+        return {_plain(f.path[-1]): int(get(p, f.path)) if f.kind == "note" else float(get(p, f.path)) for f in group}
 
     def part(kind, group):
         return kind(**values(group))
 
     if p["kind"] == "slide" and p["slide"]["second_valve"] and not p["slide"]["first_valve"]:
         raise PresetError("a second thumb valve needs a first one")
-    more = values(SLIDE) if p["kind"] == "slide" else {}
+    if p["kind"] == "horn" and p["horn"]["stopped_lowest"] > p["horn"]["stopped_highest"]:
+        raise PresetError("the lowest stopped note is above the highest one")
+    more = {name: value for _, group in groups[len(FIELDS):] for name, value in values(group).items()}
     made = make(doc["id"], doc["name"], part(Bore, BORE), part(Lips, LIPS), play["open_note"], play["lowest"], play["highest"],
                       play["a4_hz"], play["slide_use"], sound["brassiness"], tuple(play["levels_db"]), play["level_slope_db"],
                       sound["breath_noise"], sound["valve_noise_db"], **more)
     try:
-        for note in made.notes:
-            made.fingering(note)
+        made.ways
     except ValueError as error:
         raise PresetError(str(error)) from error
     return made

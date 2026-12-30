@@ -58,6 +58,21 @@ class Bore:
         return back + (self.tube_radius - self.entry_radius) * lead
 
 
+@dataclass(frozen=True)
+class Hand:
+    """The right hand of a horn player, in the bell: the narrowest radius that it leaves, open or stopped."""
+    distance: float                     # m, of its middle from the open end
+    length: float
+    open_radius: float
+    stopped_radius: float               # of the leak
+
+    def narrows(self, radius, distance, stopped):
+        """Radius of a bell with the hand in it, from that of the bell alone."""
+        s = np.minimum(1.5 * np.cos(np.pi * np.clip((distance - self.distance) / self.length, -0.5, 0.5)), 1)
+        s = s * s * (3 - 2 * s)
+        return np.minimum(radius, radius ** (1 - s) * (self.stopped_radius if stopped else self.open_radius) ** s)
+
+
 def wave_number(f, radius):
     """Propagation constant of a tube, 1/m: losses, and the slower waves that come with them."""
     return LOSS * np.sqrt(f) / radius * (1 + 1j) + 2j * np.pi * f / C
@@ -75,22 +90,24 @@ def through(p, u, f, radius, length):
     return p * ch + z * u * sh, p * sh / z + u * ch
 
 
-def bell_state(bore, f, sections=400):
+def bell_state(bore, f, sections=400, hand=None, stopped=False):
     """Pressure and flow where the bell starts, for a flow of 1 m3/s out of it."""
     u = np.ones_like(f, complex)
     p = radiation_impedance(f, bore.bell_radius) * u
     # Sections get longer away from the open end, where the bore changes slowly.
     edges = bore.bell_length * np.linspace(0, 1, sections + 1) ** 1.5
     for a, b in zip(edges[:-1], edges[1:]):
-        p, u = through(p, u, f, bore.bell((a + b) / 2), b - a)
+        middle = (a + b) / 2
+        radius = bore.bell(middle)
+        p, u = through(p, u, f, hand.narrows(radius, middle, stopped) if hand else radius, b - a)
     return p, u
 
 
-def bell_waves(bore, f):
+def bell_waves(bore, f, hand=None, stopped=False):
     """(reflectance, transmittance) of the bell, seen from the tube.
 
     Transmittance: pressure in the open air at 1 m on the axis, without the travel time, per unit of arriving wave."""
-    p, u = bell_state(bore, f)
+    p, u = bell_state(bore, f, hand=hand, stopped=stopped)
     z = bore.tube_impedance
     arriving = (p + z * u) / 2
     x = 2 * np.pi * f / C * bore.bell_radius

@@ -49,11 +49,12 @@ def _read(line, pos, delay):
 
 
 @njit(cache=True, fastmath=True, nogil=True)
-def process(out, mouthpiece, start, count, controls, route, constants, scatter, bells, horn, fs, pos, lips, waves, lines, home, history):
+def process(out, mouthpiece, start, count, controls, route, constants, scatter, bells, horn, states, fs, pos, lips, waves, lines, home, history):
     """Fill out[:count], the pressure at 1 m, and mouthpiece[:count], the pressure in the cup, in Pa.
 
     controls [control, 1 + samples / HOP] and route [2, samples / HOP], the bells before and after a valve moves, are read from sample `start` on.
-    scatter [cell]: reflection between a cell and the next, the last one to the tube. bells [valves, tap], horn [tap]."""
+    scatter [cell]: reflection between a cell and the next, the last one to the tube. bells [valves, tap], horn [state, tap],
+    states [valves]: what is heard may change with the bell too, when a hand stops it."""
     dt = 1 / fs
     c_cup, inertance, z1 = constants[COMPLIANCE], constants[INERTANCE], constants[FIRST_IMPEDANCE]
     width, steep, segment, rho = constants[LIP_WIDTH], constants[STEEPENING], constants[SEGMENT_DELAY], constants[DENSITY]
@@ -128,7 +129,12 @@ def process(out, mouthpiece, start, count, controls, route, constants, scatter, 
             home[w] = np.dot(bells[b if fade >= 1 else a], past)
         else:
             home[w] = (1 - fade) * np.dot(bells[a], past) + fade * np.dot(bells[b], past)
-        out[i] = np.dot(horn, past[:len(horn)])
+        heard = past[:horn.shape[1]]
+        sa, sb = states[a], states[b]
+        if sa == sb or fade <= 0 or fade >= 1:
+            out[i] = np.dot(horn[sb if fade >= 1 else sa], heard)
+        else:
+            out[i] = (1 - fade) * np.dot(horn[sa], heard) + fade * np.dot(horn[sb], heard)
         pos[0] = n + 1
         for j in range(CONTROLS):
             now[j] += step[j]

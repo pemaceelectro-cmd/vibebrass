@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 
 MAGIC = b"VibeBrs\x1a"
-VERSION = 1              # of the layout and of the meaning of the names: any change that an older reader would get wrong raises it
+VERSION = 2              # of the layout and of the meaning of the names: any change that an older reader would get wrong raises it
 SUFFIX = ".vbinst"
 FOLDER = Path(__file__).resolve().parents[3] / "instruments"      # where the exported instruments go, unless told otherwise
 HEADER, ENTRY = struct.Struct("<8sIIQI36x"), struct.Struct("<64sII4QQQ8x")
