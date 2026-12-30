@@ -73,13 +73,13 @@ def ode():
     return hall(play(tune(text, 0.44, 2.6)[0], Style(vibrato_cents=10, automatic_vibrato=True)), "concert_hall")
 
 
-JAZZ = ("65:.67:legato:2 68:.33:legato:2 70:.67:legato:2.2 71:.33:legato:2.2 72:.67:legato:2.4 75:.33:accent:2.5 72:1:legato:2.4 70:.67:legato:2.2 68:.33:legato:2 "
-        "70:2.6:tenuto:2.2 0:.4 77:.67:accent:2.6 75:.33:legato:2.5 72:.67:legato:2.3 70:.33:legato:2.2 71:.33:legato:2.1 70:.33:legato:2 68:.34:legato:2 65:1:staccato:2 "
-        "63:.67:legato:2 65:.33:legato:2 58:3:tenuto:2")
+JAZZ = ("65:.67:legato:2 68:.33:legato:2 70:.67:legato:2.2 71:.33:legato:2.2 72:.67:legato:2.4 75:.33:legato:2.5 72:1:legato:2.4 70:.67:legato:2.2 68:.33:legato:2 "
+        "70:2.6:legato:2.2 0:.4 77:.67:legato:2.6 75:.33:legato:2.5 72:.67:legato:2.3 70:.33:legato:2.2 71:.33:legato:2.1 70:.33:legato:2 68:.34:legato:2 65:1:legato:2 "
+        "63:.67:legato:2 65:.33:legato:2 58:3:legato:2")
 
 
 def jazz(brightness=0.0):
-    """An original phrase, slurred and swung."""
+    """An original phrase, swung: one slur up to the breath, and one after."""
     return play(tune(JAZZ, 0.5)[0], Style(vibrato_cents=22, vibrato_hz=5.6, automatic_vibrato=True, brightness=brightness))
 
 
