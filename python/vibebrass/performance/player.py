@@ -533,7 +533,8 @@ class Player:
             if s.slurred:
                 x = _smooth((t[here] - t[first]) / (glide if slid[k] or same and i.kind == "slide" else style.slur if same and not eased else leap.lips))
                 for row, value in zip(rows, (own, opening, mass)):
-                    c[row, here] = c[row, here] ** (1 - x) * value ** x
+                    # The lips may still buzz, and be shut, when a short note is left.
+                    c[row, here] = np.maximum(c[row, here], 1e-3 * value) ** (1 - x) * value ** x
                 c[kernel.MOUTH, here] += x * (pressure - c[kernel.MOUTH, here])
             else:
                 for row, value in zip(rows, (own, opening, mass)):

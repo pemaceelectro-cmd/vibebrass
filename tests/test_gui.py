@@ -2,6 +2,7 @@
 import gc
 import copy
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -20,6 +21,7 @@ from vibebrass.gui.theme import ZOOMS  # noqa: E402
 from vibebrass.presets import ensembles, fields, instruments  # noqa: E402
 from vibebrass.presets.library import Library  # noqa: E402
 
+ROOT = Path(__file__).resolve().parents[1]
 CONTROLS = ("breath", "vibrato", "automatic vibrato", "vibrato rate", "brightness", "hand")
 
 
@@ -736,3 +738,76 @@ def test_a_bar_shows_how_far_the_work_is(app):
     assert not app.bar.winfo_manager()
     app.live._on_progress({"what": "progress", "text": "late", "share": 0.2})
     assert app.status.cget("text") == "No room"
+
+
+# --- the score
+
+@pytest.fixture
+def score_tab(app):
+    app.score.worker = FakeWorker()
+    app.book.select(app.score)
+    app.score.load(ROOT / "scores" / "quintet_fanfare.musicxml")
+    settle(app)
+    return app.score
+
+
+def test_a_score_gives_one_musician_per_line(app, score_tab):
+    tab = score_tab
+    assert "12 bars" in app.status.cget("text") and tab.title.cget("text").startswith("Fanfare for five")
+    asked = tab.request()
+    assert asked.desks == (1, 2, 3, 4, 5) and not asked.tracks and not asked.dry
+    assert [m["instrument"] for m in asked.ensemble["parameters"]["musicians"]] == ["trumpet_bb", "trumpet_bb", "horn_double", "trombone_tenor", "tuba_bb"]
+    tab.toggle([1])
+    tab.tree.selection_set("2")
+    settle(app)
+    tab.instrument.current([e.id for e in tab.entries].index("horn_double"))
+    tab._instrument_chosen()
+    tab.room.set("No room (dry)")
+    tab.first.insert(0, "5")
+    asked = tab.request("x.wav")
+    assert asked.desks == (2, 3, 4, 5) and asked.dry and asked.tracks and asked.reading.first == "5"
+    assert [(m["instrument"], m["channel"]) for m in asked.ensemble["parameters"]["musicians"]][0] == ("horn_double", 1)
+    tab.speed.delete(0, "end")
+    tab.speed.insert(0, "5000")
+    tab.play()
+    assert "Speed" in app.status.cget("text") and not tab.worker.requests
+    tab.toggle([2, 3, 4, 5])
+    assert tab.listen.instate(["disabled"]) and tab.wav.instate(["disabled"])
+
+
+def test_the_ensemble_tab_can_play_the_score(app, score_tab):
+    tab = score_tab
+    tab.to_ensemble()
+    settle(app)
+    assert app.current is app.ensemble and app.ensemble.doc["name"] == "Fanfare for five" and app.ensemble.history.dirty
+    app.ensemble.edit("Level", lambda doc: doc["parameters"]["musicians"][0].update(level_db=-6.0))
+    app.book.select(tab)
+    settle(app)
+    assert tab.request().ensemble["parameters"]["musicians"][0]["level_db"] == -6.0
+    assert tab.room.instate(["disabled"]) and tab.give.instate(["disabled"])
+    app.ensemble.history.mark_saved(app.ensemble.doc)
+
+
+def test_a_score_is_heard_then_written(app, score_tab, monkeypatch, tmp_path):
+    from vibebrass.gui import score_tab as module
+    from vibebrass.notation.render import Result
+    tab = score_tab
+    tab.play()
+    assert tab.asked and tab.listen.instate(["disabled"]) and app.bar.winfo_manager()
+    tab.worker.result = Result(np.zeros((10, 2)), 3.0, 12, {"Tuba": [24]}), None
+    settle(app)
+    settle(app)
+    assert len(app.output.played) == 1 and "Tuba C1" in app.status.cget("text") and not tab.asked
+    monkeypatch.setattr(module.filedialog, "asksaveasfilename", lambda **kw: str(tmp_path / "f.wav"))
+    tab.worker.result = Result(None, 3.0, 12, files=["f.wav", "a.wav", "b.wav"]), None
+    tab.create()
+    assert tab.worker.requests[-1].target == str(tmp_path / "f.wav") and tab.worker.requests[-1].tracks
+    settle(app)
+    settle(app)
+    assert "f.wav written with 2 tracks" in app.status.cget("text")
+    tab.worker.result = None
+    tab.play()
+    app.stop()
+    assert not tab.asked and tab.listen.instate(["!disabled"])
+    tab.load(tmp_path / "missing.xml")
+    assert "was not opened" in app.status.cget("text") and len(tab.desks) == 5

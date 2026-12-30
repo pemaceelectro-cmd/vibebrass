@@ -119,6 +119,13 @@ class RoomReverb:
             self.spread_low, self.spread_high, self.crossover)
         self.reset()
 
+    def keep(self, sources):
+        """Leaves the other sources out: they are silent, and take no time. The diffuse field stays that of the whole scene."""
+        sources = list(sources)
+        self.positions = self.positions[sources]
+        self._prepared = tuple(x[sources] if k in (0, 1, 2, 3, 4, 7) else x for k, x in enumerate(self._prepared))
+        self.reset()
+
     # --- processing -----------------------------------------
 
     def describe_capabilities(self):

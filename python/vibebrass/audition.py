@@ -116,10 +116,15 @@ class Listener:
     """Renders the requests, and keeps what can serve again."""
 
     def __init__(self, bank=None):
-        self.bank, self.kept = bank or Bank(), []            # [(key, performance, remark)], the newest last
+        self.bank, self.kept, self.scores = bank or Bank(), [], None         # kept: [(key, performance, remark)], the newest last
 
     def render(self, request, tell=lambda step: None):
-        """(float32 sound, [sample] or [sample, 2]; what the person should know, or "")."""
+        """(float32 sound, [sample] or [sample, 2]; what the person should know, or ""). `notation.render.Result` for a score."""
+        if not isinstance(request, (Request, EnsembleRequest)):
+            if self.scores is None:
+                from .notation.render import Renderer        # it needs this module
+                self.scores = Renderer(self.bank)
+            return self.scores.render(request, tell)
         out, remark = (self._ensemble if isinstance(request, EnsembleRequest) else self._instrument)(request, tell)
         return to_level(out), remark
 

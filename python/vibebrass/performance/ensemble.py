@@ -2,7 +2,8 @@
 `unison` makes them all play the same part."""
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
+import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -21,6 +22,7 @@ BRIGHTNESS = 0.10
 VIBRATO_HZ, VIBRATO_DEPTH = 0.04, 0.12  # as shares
 CROSS = 0.005                           # s, from the directivity of one mute to that of the next
 MOST_HUMAN = 3.0
+PASSAGE, SILENCE, RING = 20.0, 0.6, 0.5      # s: a long part is computed in passages of at least this, cut where the player rests for so long; what still rings then
 
 
 @dataclass(frozen=True)
@@ -140,32 +142,65 @@ class Ensemble:
             breath = breath[0], layers + louder * np.clip(1 + layers, 0, 1)         # silence stays silence
         return Part(own, breath, curve(part.wheel), curve(part.hand))
 
-    def play(self, parts, tail=0.5, threads=4):
-        """parts: channel -> `Part`, or a list of notes. `Performance`, each musician being computed alone."""
+    def play(self, parts, tail=0.5, threads=None, tell=lambda done, count: None):
+        """parts: channel -> `Part`, or a list of notes. `Performance`, each musician being computed alone. tell: called after each passage."""
         parts = {channel: p if isinstance(p, Part) else Part(list(p)) for channel, p in parts.items()}
         length = max((n.start + n.duration for p in parts.values() for n in p.notes), default=0.0)
 
-        def one(k):
+        def ready(k):
+            """(player, its own part, the part as asked)."""
             m = self.musicians[k]
             asked = parts.get(self._channel(m, parts), Part([]))
             part, player = self._own(k, asked), Player(m.instrument, m.calibration, self.styles[k])
-            if self.unison:
-                part = self._in_reach(player, part)
-            if not part.notes:
-                silence = np.zeros(int((length + tail) * wav.RATE))
-                return silence, silence, [], []
-            out, refused = player.render(part.notes, part.breath, part.wheel, tail, part.hand)
-            ahead = wav.to_file_rate(out)
-            written = {id(own): n for own, n in zip(part.notes, asked.notes)}        # what is reported is what was asked
-            return ahead, _back(m.instrument, part.notes, ahead), [written[id(n)] for n in refused], [written[id(n)] for n in player.broken_glissandos(part.notes)]
+            return player, self._in_reach(player, part) if self.unison else part, asked
 
-        with ThreadPoolExecutor(threads) as pool:
-            played = list(pool.map(one, range(len(self.musicians))))
+        def one(player, begin, notes, part):
+            """A passage: (first sample, sound at the rate of the files)."""
+            at = round(begin * wav.RATE)
+            begin = at / wav.RATE
+            curves = [None if c is None else (np.asarray(c[0], float) - begin, c[1]) for c in (part.breath, part.wheel, part.hand)]
+            player = Player(player.instrument, player.calibration, replace(player.style, seed=player.style.seed + at)) if at else player
+            return at, wav.to_file_rate(player.render([replace(n, start=n.start - begin) for n in notes], *curves[:2], tail, curves[2])[0]).astype(np.float32)
+
+        cast = [ready(k) for k in range(len(self.musicians))]
+        jobs = [(k, player, begin, notes, part) for k, (player, part, _) in enumerate(cast) for begin, notes in passages(part.notes)]
+        found = [[] for _ in cast]
+        with ThreadPoolExecutor(threads or os.cpu_count()) as pool:
+            waiting = {pool.submit(one, *job): k for k, *job in jobs}
+            try:
+                for done, job in enumerate(as_completed(waiting), 1):
+                    found[waiting[job]].append(job.result())
+                    tell(done, len(jobs))
+            except BaseException:
+                pool.shutdown(cancel_futures=True)
+                raise
+        played = []
+        for (player, part, asked), pieces, m in zip(cast, found, self.musicians):
+            written = {id(own): n for own, n in zip(part.notes, asked.notes)}        # what is reported is what was asked
+            ahead = np.zeros(max((at + len(x) for at, x in pieces), default=int((length + tail) * wav.RATE)), np.float32)
+            for at, x in sorted(pieces, key=lambda p: p[0]):
+                ahead[at:at + len(x)] += x
+            played.append((ahead, _back(m.instrument, part.notes, ahead) if part.notes else ahead, [written[id(n)] for n in player.refused(part.notes)],
+                           [written[id(n)] for n in player.broken_glissandos(part.notes)]))
         placed = [Placed(ahead * gain, back * gain, seat, BELLS[m.instrument.kind]) for (ahead, back, _, _), seat, m in zip(played, self.seats, self.musicians)
                   for gain in (10 ** (m.level_db / 20),)]
         heard = {self._channel(m, parts) for m in self.musicians}
         return Performance(placed, {k: p[2] for k, p in enumerate(played) if p[2]}, {k: p[3] for k, p in enumerate(played) if p[3]},
                            tuple(sorted(c for c, p in parts.items() if p.notes and c not in heard)))
+
+
+def passages(notes):
+    """[(where it begins, s, its notes)]: a part cut where the player rests, so that a whole piece does not have to be held at once."""
+    out, begin, until = [], 0.0, -np.inf
+    for n in sorted(notes, key=lambda n: n.start):
+        if out and n.start - until >= SILENCE + RING and n.start - begin >= PASSAGE:
+            begin = n.start - SILENCE / 2
+            out.append((begin, []))
+        elif not out:
+            out.append((0.0, []))
+        out[-1][1].append(n)
+        until = max(until, n.start + n.duration)
+    return out
 
 
 def _back(instrument, notes, ahead):

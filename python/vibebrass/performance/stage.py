@@ -15,6 +15,7 @@ from ..wav import RATE
 
 LARGEST_INDEX = 10.0                    # of the directivity, as a ratio of powers
 TAPS = 255
+BLOCK = 64 * 7500                       # samples: a multiple of the blocks of the reverb
 HEIGHT = 1.45                           # m, of a bell
 
 
@@ -145,18 +146,20 @@ def on_stage(room, setup, conductor, players, tail=2.0, only=None):
     """Stereo sound at RATE. The direct sound and the reflections leave each bell in their own direction. conductor: (x, y) in the room.
 
     only: number of a player heard alone. The sounds of all of them, each alone, add up to that of the ensemble."""
+    return np.concatenate(list(on_stage_in_blocks(room, setup, conductor, players, tail, only)), axis=1)
+
+
+def on_stage_in_blocks(room, setup, conductor, players, tail=2.0, only=None):
+    """The same sound, block after block of BLOCK samples or less: a whole piece with eight players would not fit in the memory of a small computer."""
     if not players:
         raise ValueError("at least one player is needed")
-    size = max(len(p.ahead) for p in players)
-    sources = np.zeros((2 * len(players), size))
+    size = max(len(p.ahead) for p in players) + int(tail * RATE)
     positions = [(conductor[0] + p.seat.x, conductor[1] + p.seat.y, p.bell.height) for p in players]
     microphones = setup.microphones(conductor)
     ears = np.array([m.position for m in microphones], float)
     signs, everywhere = mirrors(), (LARGEST_INDEX ** -0.5 - LARGEST_INDEX ** -0.75) / (1 - LARGEST_INDEX ** -0.75)
     direct, images = [], []
-    for k, (p, at) in enumerate(zip(players, positions)):
-        if only is None or only == k:
-            sources[2 * k, :len(p.ahead)], sources[2 * k + 1, :len(p.back)] = p.ahead, p.back
+    for p, at in zip(players, positions):
         axis = bell_axis(p.bell, p.seat)
         share = share_of_axis(_towards(ears - at), axis)
         # A mirror turns the way from the image back into that from the bell.
@@ -164,4 +167,15 @@ def on_stage(room, setup, conductor, players, tail=2.0, only=None):
         direct += [share, 1 - share]
         images += [reflected, 1 - reflected]
     gains = np.array(direct), np.array(images), np.tile([everywhere, 1 - everywhere], len(players))
-    return RoomReverb(room, np.repeat(positions, 2, axis=0), microphones, RATE, gains=gains).render(sources, tail)
+    reverb = RoomReverb(room, np.repeat(positions, 2, axis=0), microphones, RATE, gains=gains)
+    heard = players if only is None else [players[only]]
+    if only is not None:
+        reverb.keep((2 * only, 2 * only + 1))
+    for begin in range(0, size, BLOCK):
+        count = min(BLOCK, size - begin)
+        sources, out = np.zeros((2 * len(heard), count)), np.zeros((2, count))
+        for k, p in enumerate(heard):
+            for row, x in ((2 * k, p.ahead[begin:begin + count]), (2 * k + 1, p.back[begin:begin + count])):
+                sources[row, :len(x)] = x
+        reverb.process(sources, out)
+        yield out

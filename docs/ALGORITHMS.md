@@ -220,6 +220,32 @@ The single players and their samples are the same as before.
 - **Load.** Eight horns take 50 % of a core, and the room 6 %.
 - **Not computed.** Players do not hide each other, nor hear each other: nobody follows a leader.
 
+## Scores
+
+`tools/play_musicxml.py` and the "Score" tab play a MusicXML score. `notation/musicxml.py` reads the file, `notation/interpret.py` decides what each player does, `notation/render.py` plays it with an ensemble.
+The reading and the tempo come from VibeStrings. These are plain rules, not a model of a musician, and their values were set by judgement: nobody had listened to them when this was written.
+
+- **Read:** `.musicxml`, `.xml`, `.mxl`, by parts or by measures; notes, ties, voices, chords, grace notes, transposing parts, repeats, endings, D.C., D.S., Fine and Coda.
+- **One player, one line.** A staff takes as many players as the most notes it has at once, 4 at most. Chords go from the first player down. When a staff of its own has a lone note, all its players
+  join, unless another voice has a rest there, or "1.", "2." or "solo" is written; "a 2" or "tutti" ends that. The brass parts play, or every part if there is none, 8 lines at most.
+- **Instruments** come from the names of the parts, in English, French, German, Italian and Spanish, else from their sound or their range. A trombone part that goes under E2 gets the bass trombone; a cornet or a
+  flugelhorn gets the trumpet, a euphonium the tenor trombone. Notes out of reach are left out and named. A line moves by octaves only when more than half of it is out of reach.
+- **Time** comes from the whole score, so that players stay together: the playback tempo of the file, else the metronome mark, else tempo words, else 100 quarter notes a minute; rit., accel., a tempo, fermatas (1.8 times longer).
+  With "swing" or the playback sign for it, the second of two eighths comes at 2/3 of the beat, or where the sign says; triplets and sixteenths stay where they are.
+- **Loudness:** pp to ff are the dynamics 0 to 3.7 of the engine, fff is 4. A hairpin, cresc. or dim. goes to the next dynamic, or changes by one without one. It is given to the breath, so that a long note swells. fp and sfz fall inside the note.
+- **Expression**, 0 to 200 %: the first beat a little louder, slurs that grow and fade, high notes slightly louder, a last bar that slows down.
+- **Tongue.** Notes under a slur are slurred, and the same note again is tongued softly. Staccato, staccatissimo, tenuto, accent, marcato and portato have their articulation; breath marks shorten the note before.
+- **Bell.** Straight, cup, harmon and plunger follow the words ("con sord.", "sourdine sèche", "mit Dämpfer", "senza sord.", "open"...) or the playback signs. "con sord." alone is the straight mute. + and o close and open the
+  plunger, or the hand of a horn. A bucket, a hat or a practice mute is replaced by the cup, and a mute that the instrument does not have by another one; the report says so.
+- **Effects.** Scoop, plop, doit, fall and rip, as signs or as words; "flz." and strokes across the stem that are too fast to be tongued flutter; slower ones are repeated notes. A glissando slides on a trombone where one harmonic
+  allows it, and is slurred elsewhere, which is reported. Trills (10 notes a second), mordents and turns are slurred notes.
+- **Files.** The mix peaks at -1 dB. The tracks of the musicians have the same length and the same gain, and add up to the mix to the last bits. Without the room, each is the sound at 1 m on the axis of the bell.
+- **Long pieces.** A part is computed in passages of 20 s or more, cut where the player rests, and the room goes block by block. Five players and their tracks, 33 s: 16 s on the 4 cores, with another score computed at the same time.
+  Eight players and their tracks, 2 min 56 s: 51 s and 2.5 GB of memory.
+- **Not played:** bends, flips, harmonics, arpeggios, percussion, and the time that it takes to put a mute in.
+
+Checked on this code: 304 scores of the music21 corpus are read and interpreted without a failure, but for one that has no note. In the two scores of `scores/`, played without humanisation, the 295 notes that could be measured are within 40 cents of the pitch written.
+
 ## Calibration on demand
 
 `calibration/bank.py` calibrates only the notes that are asked for, with the mutes that are asked for, and keeps what it finds under a digest of the engine and of the values that a calibration depends on.
@@ -240,6 +266,6 @@ Two lengths of tube that fade into each other cannot be joined by a third: a fas
 
 - Pedal notes of the trombones.
 
-- The harmon with its stem, growl, scores, the plug-in. An ensemble played live.
+- The harmon with its stem, growl, the plug-in. An ensemble played live.
 - The noise of the breath taken between phrases.
 - An ear: brightness, attacks, noises and levels have to be judged by listening.
