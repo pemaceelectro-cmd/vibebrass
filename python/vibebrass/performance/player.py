@@ -289,6 +289,10 @@ class Player:
             begin = end
         return rows, slid
 
+    def refused(self, notes):
+        """The notes that the instrument does not have."""
+        return self._line(notes)[1]
+
     def broken_glissandos(self, notes):
         """The notes marked glissando that the instrument cannot slide from: they are slurred to the next one."""
         line = self._line(notes)[0]

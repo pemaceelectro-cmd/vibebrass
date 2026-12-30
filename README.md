@@ -18,7 +18,7 @@ pip install -e "python[dev]"
 python python/tools/render_samples.py out
 ```
 
-The last line writes 57 WAV files, 48 kHz and 24 bits, in the folder `out`. The first run compiles the engine, which takes a little longer.
+The last line writes 59 WAV files, 48 kHz and 24 bits, in the folder `out`. The first run compiles the engine, which takes a little longer.
 
 ```python
 from vibebrass import wav
@@ -47,6 +47,9 @@ room, library = ROOMS["chamber_hall"], Library()
 microphones = library.build(library.load("microphones", "chamber_ortf"))
 wav.write("horns.wav", played.in_room(room, microphones, (room.width / 2, 0.3 * room.length)))       # only=0: the first musician alone
 ```
+
+`Ensemble(..., unison=True)` makes everyone play the same part, whatever their channel.
+`human` sets how freely they play: `Ensemble(..., human=0)` is exactly together, 1 as usual, 3 the most, in unison or not.
 
 ## Tools
 

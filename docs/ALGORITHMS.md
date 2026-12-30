@@ -197,14 +197,18 @@ every note without an effect.
 
 ## Ensembles
 
-One to eight musicians, of any instruments (`performance/ensemble.py`), in a room (`on_stage` in `performance/stage.py`). Nobody had listened to them when this was written.
+One to eight musicians, of any instruments (`performance/ensemble.py`), in a room (`on_stage` in `performance/stage.py`). The listener accepted the first seven samples; the unison of the whole ensemble came after.
 The single players and their samples are the same as before.
 
 - **Channels.** A musician plays what comes on one MIDI channel, with its breath, wheel and hand. Those who share a channel play in unison. Notes that an instrument does not have
   are reported per musician, as well as the channels that nobody listens to.
+- **All in unison.** `Ensemble(unison=True)` makes everyone play the first channel that has notes, whatever their own; other channels with notes are reported as unheard. An instrument that
+  does not reach the part plays it octaves away: those that leave the fewest notes out, then the nearest. Without this option nothing is transposed.
 - **Differences.** Every musician has its own small ones, always the same for the same `seed`: habits of tuning (1.5 cents), loudness, brightness and vibrato, whose phase is free, and notes that
-  start up to 18 ms early or late, 7 ms being usual. A unison is also spread over 8 cents, evenly, so that two players are heard as two. Time is bent as a whole: slurs stay slurs. `human` scales
-  all this, 0 being exact. These values are assumptions.
+  start up to 40 ms early or late, 16 ms being usual. Notes before a silence also end on their own, 20 ms being usual. Four trumpets in unison so begin a note within 28 ms of each other in the
+  middle case (13 ms in the first version). A unison is also spread over 8 cents, evenly, so that two players are heard as two. Time is bent as a whole: slurs stay slurs.
+- **Humanisation.** One number, `Ensemble(human=...)`, scales all these differences, in unison or not: 0 is exact, 1 as above, 3 the most. Each musician departs on its own, by chance.
+  Notes then start up to 120 ms early or late at 3, but never by more than a fifth of the time to the next note. Even at 0, the breath and the lips of each player still waver (`Style.life`). These values are assumptions.
 - **Intonation.** `Musician.style` has `equal` at 0.5: players who listen to each other correct half of what their instruments do, by assumption. A chord of natural harmonics would
   otherwise have notes 14 cents flat beside others 20 cents sharp. 0 gives them back.
 - **Places.** `line`, `square` (its corners for four players, filled from the front otherwise), `arc` (all facing the conductor) and `two_rows` (those behind between those in front), 1.3 m apart,
