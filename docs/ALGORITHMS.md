@@ -61,9 +61,10 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
   2.5 dB, and accents are about 2.5 dB louder.
 - **Slurs.** When the harmonic changes, the lips buzz on the new note and the valves fade from one length to the other. When it does not, the length glides instead: two lengths
   heard at once can cancel the harmonic that the lips hold. All 1272 slurs of up to an octave, at p and f, reach the right note. The breath eases at the change, by a
-  fifth or, when the harmonic changes, by 30 %, and comes back over 40 ms; the buzz grows over 5 ms, and is weaker when soft. A stronger or sudden buzz fills the gap better but its
-  first pulses stand out of the wave, which is heard as a click. The level dips by 5 dB in the middle slur, and stays more than 6 dB down for 29 ms in the worst. One new
-  note in ten starts more than 1 dB louder than it goes on, 4 dB in the worst. Wide slurs down at a soft level keep the largest pulses. Notes less than 1 ms apart touch.
+  fifth or, when the harmonic changes, by half, and comes back over 40 ms; the buzz grows over 10 ms, and is weaker when soft. A slight dip between two notes is wanted, on
+  every instrument: a stronger or sudden buzz fills it, but the new note then sounds tongued, and its first pulses stand out of the wave as a click. The level dips by 8 dB in the
+  middle slur, and stays more than 6 dB down for 9 ms there, 17 ms in one slur out of ten and 53 ms in the worst. One new note in ten starts more than 0.7 dB louder than it goes on,
+  2 dB in the worst. Notes less than 1 ms apart touch.
 - **Vibrato.** On the wheel, zero by default, or automatic on notes longer than half a second.
 - **Noises.** Breath (turbulence that follows the flow) and valves (a small synthetic knock, 48 dB at 1 m), both adjustable.
 - **Brightness.** A shelf of ±7 dB above 2 kHz on what is heard. The deeper settings, lip frequency and brassiness, are in the preset and ask for a new calibration.
@@ -96,7 +97,7 @@ A tenor with one thumb valve (F) and a bass with two (F, G flat, and D with both
   an interval of more than six semitones is impossible, and some smaller ones are too, as on the real instrument. The first note is then slurred to the second, and
   `Player.broken_glissandos` reports it. The level dips by 3.5 dB at most.
 - **Slurs.** When only the slide moves, it takes 45 ms and 45 ms more per metre of tube, while the breath eases: a short smear remains. Leaps have their own settings
-  (`SLIDE_LEAPS` in `performance/player.py`), softer in a scale. In a slurred scale of two octaves nothing stands out by more than 3 dB, and holes stay under 20 ms. Wide slurs in the
+  (`SLIDE_LEAPS` in `performance/player.py`), softer in a scale. The level dips by 7 dB in the middle slur. In a slurred scale of two octaves nothing stands out by more than 3 dB, and holes stay under 20 ms. Wide slurs in the
   low register are the weak point: the level can stay 6 dB down for about 0.1 s, and a few low notes swell by 4 to 7 dB when they take over.
 - **Noise.** The slide makes a soft breeze that follows its speed, 34 dB at 1 m; the valves knock.
 - **Load.** About 4 % of a core for one player, without the room.
@@ -117,9 +118,9 @@ Three valves and a thumb valve between the F and B flat sides (`HornInstrument` 
 - **Calibration.** B1 to F5 open and F3 to C5 stopped, pp to ff, within 2 cents and 0.5 dB. Pressures of the open notes from 0.6 to 7 kPa. It takes one minute. Some high notes do not
   come by themselves when the lips rise to them: a slur needs the buzz of the lips, as below.
 - **Attacks.** Time to 70 % of the level: 50 ms in the middle case, 0.12 s at most.
-- **Slurs.** All those tested reach the note. Lengths glide or fade according to the case (`HORN_LEAPS` in `performance/player.py`). In a slurred scale of two octaves, over 24
-  performances, no pulse stands out by more than 3.5 dB and no hole lasts more than 50 ms. The weak point is between A flat 2 and D3, where the level can stay low for 0.1 to 0.2 s,
-  and wide slurs up at a loud level, where a pulse can stand out by 6 dB.
+- **Slurs.** All those tested reach the note. Lengths glide or fade according to the case (`HORN_LEAPS` in `performance/player.py`). The level dips by 6 dB in the middle slur. In a slurred scale of two octaves, over 24
+  performances, no pulse stands out by more than 3.5 dB and no hole lasts more than 50 ms. The weak point is between A flat 2 and D3, where the level can stay low for 0.1 to 0.15 s,
+  and a few slurs, where a pulse can stand out by 4 dB.
 - **Place.** The bell points away from the listener: `in_room(..., backward=True)` sends a duller sound to the direct path. How much duller is an assumption.
 
 ## Missing
