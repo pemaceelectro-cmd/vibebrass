@@ -48,6 +48,48 @@
       "brassiness": 1.0,
       "breath_noise": 0.02,
       "valve_noise_db": 48.0
+    },
+    "mutes": {
+      "straight": {
+        "level_db": -9.0,
+        "level_slope_db": 0.5,
+        "length_m": 0.12,
+        "inner_radius_m": 0.0095,
+        "outer_radius_m": 0.05,
+        "gap_m": 0.003
+      },
+      "cup": {
+        "level_db": -7.0,
+        "level_slope_db": 0.5,
+        "length_m": 0.12,
+        "inner_radius_m": 0.0105,
+        "outer_radius_m": 0.045,
+        "gap_m": 0.0025,
+        "cup_radius_m": 0.05,
+        "cup_volume_m3": 0.00012,
+        "rim_m": 0.01,
+        "cup_gap_m": 0.005
+      },
+      "harmon": {
+        "level_db": -19.0,
+        "level_slope_db": -4.0,
+        "length_m": 0.13,
+        "depth_m": 0.078,
+        "inner_radius_m": 0.0112,
+        "chamber_radius_m": 0.042,
+        "hole_radius_m": 0.0088,
+        "hole_length_m": 0.048
+      },
+      "plunger": {
+        "level_db": 0.0,
+        "level_slope_db": 0.0,
+        "cup_radius_m": 0.066,
+        "cup_volume_m3": 0.00012,
+        "rim_m": 0.01,
+        "closed_gap_m": 0.004,
+        "open_gap_m": 0.09,
+        "absorption": 0.3
+      }
     }
   }
 }

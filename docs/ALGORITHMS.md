@@ -4,7 +4,9 @@ All figures were measured on this code on 2026-12-30, on a cloud machine with 4 
 were set by measurement; the trumpet was then listened to and its slurs corrected. The staccatos of the trombones were corrected in the same way.
 Nobody had listened to the tuba when this was written.
 
-The figures are those of the trumpet. What is different in [a trombone](#trombones) in [a horn](#double-horn) and in [a tuba](#tuba) is at the end.
+The mutes were set against the bands published for real ones, and not yet listened to when this was written.
+
+The figures are those of the trumpet. [The mutes](#mutes) have their own part. What is different in [a trombone](#trombones) in [a horn](#double-horn) and in [a tuba](#tuba) is at the end.
 
 ## Model
 
@@ -141,10 +143,38 @@ A contrabass in B flat with four valves (`TubaInstrument` in `model/instrument.p
   In slurred scales nothing stood out by more than 4 dB. The slur from B flat 1 to C2 leaves a hole of about 60 ms in a scale; of 150 slurs of up to an octave tried alone, one in ten had a hole of more than 40 ms, 180 ms in the worst.
 - **Load.** About 17 % of a core for one player, without the room: four times a trombone. The long response of the bell is the reason, and could be computed in blocks.
 
+## Mutes
+
+`model/mutes.py` computes a mute from its dimensions, as the bore is: transfer matrices from the room to the place in the bell where the mute starts. The
+result is one more bell, with its two filters. The trumpet and the trombones have the four mutes, the horn and the tuba the straight one. The dimensions are
+plausible ones, not measured.
+
+| Mute | Model | Let through, trumpet |
+|---|---|---|
+| `straight` | A shut cone beside the way of the sound, which leaves by the ring around it | Above 1.2 kHz or so. A real one: above 1.8 kHz |
+| `cup` | The same, then the air of the cup and the slit around it | Around 1 kHz. A real one: 0.8 to 1.2 kHz |
+| `harmon` | A chamber sealed in the bell, and a small hole, without the stem | Very soft; a bump from 1.5 to 3 kHz. A real one: 1.5 to 2 kHz |
+| `plunger` | A cup in front of the bell, at 5 distances from closed to open | Closed, little above 1 kHz; open, everything |
+
+- **Resonance of the cavity.** A straight mute or a cup adds a resonance below the notes, as measured by Sluchin and Caussé on a trombone (77 Hz). A note near it does not
+  speak. The gaps left by the corks were made small enough to put it out of the way: every note of the five instruments speaks with every mute.
+- **Calibration.** Every note is calibrated again with each mute, from the setting of the open one. The mutes raise the resonances by 20 to 60 cents, and `trim` makes up for
+  it, as a player does with the tuning slide. The level against the open instrument is in the preset, close to what the same breath gives. On the trumpet: -9 dB straight,
+  -7 dB cup, -19 dB harmon, the harmon being louder in the low notes. The notes without a mute are unchanged.
+- **Plunger.** Each of the 5 places is calibrated for the pitch only, with the breath of the open note: closing it makes the sound softer and duller. The hand goes from one
+  place to the next: both filters are heard, in proportion. `Note.opening` is 0 (closed, +), 1 (open, o), or several values spread over the note: (0, 1) is a "wah". A controller
+  can give the hand instead (`render(hand=...)`). The rubber and the hand absorb a part of the sound, by assumption: without that, the bell closed by a hard
+  cup would have two resonances for one note.
+- **Playing.** `Note.mute` names it. Notes with another mute are never slurred. The time to put a mute in is up to the caller. Glissandos of the trombones work with every mute.
+- **Harmon in the low notes.** Below F sharp 4 on the trumpet, mostly the fundamental goes through: the sound is dull rather than buzzing. The metal does not vibrate in this model.
+- **Slurs of the horn.** The pulses of a tube that changes stand out more with the mute. The slurs are slower there (`MUTED_HORN_LEAPS`): of 230 tried at mf, all reach the note, nine in ten
+  have no pulse of more than 1.5 dB, and the worst has one of 5 dB.
+- **Load.** The cavity rings, so its responses are longer: a muted trumpet takes about 7 % of a core instead of 3 %, a trombone or a horn 8 to 9 % instead of 4 %, and the tuba the same as before.
+
 ## Missing
 
 - Pedal notes of the trombones.
 
-- The mutes (that of the horn too), flutter tonguing, falls and doits, ensembles, scores, the editor, the plug-in.
+- The harmon with its stem, flutter tonguing and growl, falls and doits, ensembles, scores, the editor, the plug-in.
 - The noise of the breath taken between phrases.
 - An ear: brightness, attacks, noises and levels have to be judged by listening.

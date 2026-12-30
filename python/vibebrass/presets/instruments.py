@@ -5,6 +5,8 @@ from dataclasses import fields as members
 
 from ..model.bore import Bore
 from ..model.instrument import LAYERS, HornInstrument, Instrument, Lips, SlideInstrument, TubaInstrument
+from ..model.mutes import NAMES as MUTE_NAMES
+from ..model.mutes import Cup, Harmon, Plunger, Straight
 from .fields import Field, PresetError, check_fields, get, put
 
 
@@ -75,6 +77,31 @@ HAND = (
 KINDS = {"valved": (Instrument, FIELDS), "slide": (SlideInstrument, (*FIELDS, ("Slide", SLIDE))),
          "horn": (HornInstrument, (*FIELDS, ("Horn", HORN), ("Hand", HAND))),
          "tuba": (TubaInstrument, FIELDS)}
+
+
+def _mute(name, *more):
+    label = name.capitalize()
+    group = [Field(("mutes", name, "level_db"), f"{label}, level", "dB", -40.0, 12.0, help="Against the open instrument, in the middle of the range."),
+             Field(("mutes", name, "level_slope_db"), f"{label}, louder in the high notes", "dB per octave", -24.0, 24.0)]
+    for key, what, low, high in more:
+        path = ("mutes", name, key)
+        group.append(Field(path, f"{label}, {what}", "cm³", low, high, 1e6) if key.endswith("_m3") else
+                     _mm(path, f"{label}, {what}", low, high) if key.endswith("_m") else Field(path, f"{label}, {what}", low=low, high=high))
+    return tuple(group)
+
+
+CONE = (("length_m", "length in the bell", 0.03, 1.0), ("inner_radius_m", "radius of the open end", 4e-3, 0.1), ("outer_radius_m", "radius of the shut end", 0.01, 0.4),
+        ("gap_m", "gap left by the corks", 5e-4, 0.03))
+RIM = (("cup_radius_m", "radius of the cup", 0.02, 0.4), ("cup_volume_m3", "volume of the cup", 1e-5, 0.02), ("rim_m", "width of the rim", 1e-3, 0.1))
+MUTES = {
+    "straight": (Straight, _mute("straight", *CONE)),
+    "cup": (Cup, _mute("cup", *CONE, *RIM, ("cup_gap_m", "gap between the cup and the bell", 5e-4, 0.05))),
+    "harmon": (Harmon, _mute("harmon", ("length_m", "length of the chamber", 0.03, 1.0), ("depth_m", "depth in the bell", 0.02, 0.5),
+                             ("inner_radius_m", "radius of the entry", 4e-3, 0.1), ("chamber_radius_m", "radius of the chamber", 0.01, 0.3),
+                             ("hole_radius_m", "radius of the hole", 2e-3, 0.05), ("hole_length_m", "length of the hole", 1e-3, 0.2))),
+    "plunger": (Plunger, _mute("plunger", *RIM, ("closed_gap_m", "gap when closed", 5e-4, 0.05), ("open_gap_m", "gap when open", 0.02, 0.5),
+                               ("absorption", "absorption", 0.0, 1.0)))}
+assert tuple(MUTES) == MUTE_NAMES
 UNITS = ("_kg_per_m2", "_m3", "_m", "_hz")
 
 
@@ -82,9 +109,18 @@ def _plain(name):
     return next((name[:-len(u)] for u in UNITS if name.endswith(u)), name)
 
 
+def _mutes(p):
+    """[(name, class, fields)] of the mutes of a preset."""
+    mutes = p.get("mutes", {})
+    if not isinstance(mutes, dict) or (unknown := set(mutes) - set(MUTES)):
+        raise PresetError(f"unknown mute: {', '.join(sorted(unknown))}" if isinstance(mutes, dict) else "the mutes must be given by name")
+    return [(name, *MUTES[name]) for name in MUTES if name in mutes]
+
+
 def fields(doc):
     """[(title, fields)] of the form."""
-    return KINDS[doc["parameters"]["kind"]][1]
+    p = doc["parameters"]
+    return (*KINDS[p["kind"]][1], *((f"{name.capitalize()} mute", group) for name, _, group in _mutes(p)))
 
 
 def build(doc):
@@ -93,7 +129,8 @@ def build(doc):
     if p.get("kind") not in KINDS:
         raise PresetError(f"instruments of kind {p.get('kind')!r} are not supported by this version")
     make, groups = KINDS[p["kind"]]
-    for _, group in groups:
+    mutes = _mutes(p)
+    for _, group in (*groups, *(m[1:] for m in mutes)):
         check_fields(group, p)
     play, sound = p["playing"], p["sound"]
     if play["lowest"] > play["highest"]:
@@ -114,7 +151,7 @@ def build(doc):
     more = {name: value for _, group in groups[len(FIELDS):] for name, value in values(group).items()}
     made = make(doc["id"], doc["name"], part(Bore, BORE), part(Lips, LIPS), play["open_note"], play["lowest"], play["highest"],
                       play["a4_hz"], play["slide_use"], sound["brassiness"], tuple(play["levels_db"]), play["level_slope_db"],
-                      sound["breath_noise"], sound["valve_noise_db"], **more)
+                      sound["breath_noise"], sound["valve_noise_db"], mutes={name: part(kind, group) for name, kind, group in mutes}, **more)
     try:
         made.ways
     except ValueError as error:
@@ -131,6 +168,9 @@ def document(instrument, provenance, description=""):
             if f.path[-2:-1] == ("levels_db",):
                 continue
             put(p, f.path, getattr(sources.get(f.path[0], instrument), _plain(f.path[-1])))
+    for name, _, group in ((name, *MUTES[name]) for name in MUTES if name in instrument.mutes):
+        for f in group:
+            put(p, f.path, getattr(instrument.mutes[name], _plain(f.path[-1])))
     return {"schema_version": 1, "type": "instrument", "id": instrument.id, "name": instrument.name, "description": description,
             "provenance": provenance, "parameters": p}
 

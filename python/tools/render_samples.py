@@ -36,10 +36,10 @@ def play(notes, style=Style(), on=TRUMPET, **kw):
     return wav.to_file_rate(out)
 
 
-def hall(x, room="chamber_hall", on=TRUMPET):
+def hall(x, room="chamber_hall", on=TRUMPET, mute=""):
     space = ROOMS[room]
     return in_room(space, Library().build(Library().load("microphones", "chamber_ortf" if room == "chamber_hall" else "hall_ortf")),
-                   (space.width / 2, 0.3 * space.length), [(x, on[0].bore.bell_radius, (0.0, -1.5))], backward=on is HORN)
+                   (space.width / 2, 0.3 * space.length), [(x, on[0].source_radius(mute), (0.0, -1.5))], backward=on is HORN)
 
 
 def chromatic(on=TRUMPET):
@@ -203,8 +203,62 @@ def street_bass():
 TUBAS = {"01_chromatic_scale": lambda: chromatic(TUBA), "02_crescendo_decrescendo": lambda: dynamics(TUBA, (29, 34, 41, 46, 53)),
          "03_articulations": lambda: articulations(TUBA, 29), "04_slurs": lambda: slurs(TUBA, 24), "05_street_bass_chamber_hall": street_bass,
          "06_amazing_grace_concert_hall": lambda: grace(TUBA, 12), "07_dies_irae_concert_hall": dies_irae}
+
+
+def with_mutes(on, lower=0, layer=2.5):
+    """The same bars without a mute, then with each one, brought to the same loudness to compare the colours. The plunger is closed, then opens on each long note."""
+    bars = tune("70:1:legato 74:1 77:1:staccato 77:1:staccato 82:2:accent 77:1:legato 74:1:legato 72:1:legato 70:3:tenuto 0:2", 0.3, layer)[0]
+    parts = [play([replace(n, pitch=n.pitch - lower, mute=mute, opening=(0.0, 0.0, 1.0) if n.duration > 0.5 else 0.0) for n in bars], on=on) for mute in ("", *on[0].mutes)]
+    return np.concatenate([x * np.sqrt(np.mean(parts[0] ** 2) / np.mean(x ** 2)) for x in parts])
+
+
+def fanfare():
+    """An original fanfare with the straight mute."""
+    text = ("65:.5:staccato 65:.5:staccato 70:1:accent 65:.5:staccato 70:.5:staccato 74:1:accent 70:.5:staccato 74:.5:staccato 77:2:accent 75:.33:staccato 74:.33:staccato 72:.34:staccato 74:1 "
+            "70:1 0:1 77:.5:staccato 77:.5:staccato 82:1:accent 81:.5:legato 79:.5 77:1 75:.5:staccato 74:.5:staccato 72:1 65:1 70:3:accent")
+    return hall(play([replace(n, mute="straight") for n in tune(text, 0.42, 3.2)[0]]), mute="straight")
+
+
+def ballad(mute, layer, brightness=0.0):
+    """An original slow phrase, slurred."""
+    text = ("77:1.5:legato 75:.5:legato 74:1:legato 70:1:legato 72:3:legato 0:1 75:1.5:legato 74:.5:legato 72:1:legato 67:1:legato 70:3:legato 0:1 "
+            "70:.67:legato 72:.33:legato 74:.67:legato 77:.33:legato 82:2:legato 81:1:legato 79:.5:legato 77:.5:legato 74:1:legato 75:.67:legato 74:.33:legato 72:1:legato 70:4:legato")
+    style = Style(vibrato_cents=16, vibrato_hz=5.0, automatic_vibrato=True, brightness=brightness)
+    return hall(play([replace(n, mute=mute) for n in tune(text, 0.72, layer)[0]], style), mute=mute)
+
+
+WAH, CLOSED, OPEN = (0.0, 1.0), 0.0, 1.0
+
+
+def plunger(on, lower=0, slide=False):
+    """An original blues riff: closed and open notes, then long ones that open, and that open and close."""
+    hands = [CLOSED, OPEN, CLOSED, OPEN, WAH, CLOSED, CLOSED, OPEN, (0.0, 1.0, 0.0), CLOSED, OPEN, CLOSED, OPEN, (0.0, 1.0, 0.0, 1.0, 0.0), CLOSED, OPEN, (0.0, 1.0, 0.0)]
+    text = ("70:.67 70:.33:staccato 73:.67 70:.33:staccato 75:2:tenuto 0:1 73:.67 70:.33:staccato 68:1 70:2:tenuto 0:1 "
+            "70:.67 70:.33:staccato 73:.67 75:.33:staccato 77:4:tenuto 0:1 75:.67 73:.33:staccato 70:3:tenuto")
+    notes = [replace(n, pitch=n.pitch - lower, mute="plunger", opening=o) for n, o in zip(tune(text, 0.5, 2.8)[0], hands, strict=True)]
+    if slide:
+        smear, _ = tune("60:1:glissando 63:2:tenuto 0:.5 58:1:glissando 53:2:tenuto", 0.6, 2.8, start=notes[-1].start + notes[-1].duration + 0.4)
+        notes += [replace(n, mute="plunger", opening=o) for n, o in zip(smear, (CLOSED, WAH, OPEN, (1.0, 0.0)), strict=True)]
+    return hall(play(notes, Style(vibrato_cents=18, automatic_vibrato=True), on=on), on=on, mute="plunger")
+
+
+def muted_line(on, lower=0):
+    """An original line, open, then with the straight mute."""
+    notes, t = [], 0.0
+    for mute in ("", "straight"):
+        more, t = tune("65:1:tenuto 70:1.5:tenuto 72:.5 74:1:legato 75:1:legato 77:2:tenuto 74:1:staccato 72:1:staccato 70:1:accent 65:2:tenuto 0:2", 0.42, 2.4, "normal", t)
+        notes += [replace(n, pitch=n.pitch - lower, mute=mute) for n in more]
+    return play(notes, on=on)
+
+
+MUTED = {"trumpet_09_open_straight_cup_harmon_plunger": lambda: with_mutes(TRUMPET), "trumpet_10_straight_fanfare_chamber_hall": fanfare,
+         "trumpet_11_cup_ballad_chamber_hall": lambda: ballad("cup", 2.0), "trumpet_12_harmon_ballad_chamber_hall": lambda: ballad("harmon", 2.4),
+         "trumpet_13_plunger_blues_chamber_hall": lambda: plunger(TRUMPET),
+         "trombone_tenor_08_open_straight_cup_harmon_plunger": lambda: with_mutes(TENOR, 12), "trombone_tenor_09_plunger_blues_chamber_hall": lambda: plunger(TENOR, 12, True),
+         "trombone_bass_04_open_straight_cup_harmon_plunger": lambda: with_mutes(BASS, 19), "horn_08_open_and_straight": lambda: muted_line(HORN, 7),
+         "tuba_08_open_and_straight": lambda: muted_line(TUBA, 24)}
 ALL = {f"trumpet_{n}": f for n, f in SAMPLES.items()} | {f"trombone_{n}": f for n, f in TROMBONES.items()} | \
-    {f"horn_{n}": f for n, f in HORNS.items()} | {f"tuba_{n}": f for n, f in TUBAS.items()}
+    {f"horn_{n}": f for n, f in HORNS.items()} | {f"tuba_{n}": f for n, f in TUBAS.items()} | MUTED
 
 if __name__ == "__main__":
     ask = argparse.ArgumentParser(description=__doc__)

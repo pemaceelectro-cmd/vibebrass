@@ -19,7 +19,7 @@ class Voice:
 
     def process(self, out, mouthpiece, controls, route, start=0):
         """Fill `out` and `mouthpiece`; controls and route begin at sample 0 of the piece, `out` at sample `start`."""
-        kernel.process(out, mouthpiece, start, len(out), controls, route, self.constants, self.air.scatter, self.air.bells, self.air.horn, self.air.states,
+        kernel.process(out, mouthpiece, start, len(out), controls, route, self.constants, self.air.scatter, self.air.bells, self.air.horn, self.air.states, self.air.reach,
                        float(FS), *self.state)
 
     def render(self, controls, route):

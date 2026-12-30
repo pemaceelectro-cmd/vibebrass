@@ -83,19 +83,21 @@ def radiation_impedance(f, radius):
     return RHO * C / (np.pi * radius ** 2) * (1 - 2 * j1(x) / x + 2j * struve(1, x) / x)
 
 
-def through(p, u, f, radius, length):
-    """Pressure and flow at the near end of a cylinder, from those at the far end."""
-    g, z = wave_number(f, radius) * length, RHO * C / (np.pi * radius ** 2)
+def through(p, u, f, radius, length, width=None):
+    """Pressure and flow at the near end of a cylinder, from those at the far end. width: of a narrow ring with the area of this cylinder, for its losses."""
+    g, z = wave_number(f, width or radius) * length, RHO * C / (np.pi * radius ** 2)
     ch, sh = np.cosh(g), np.sinh(g)
     return p * ch + z * u * sh, p * sh / z + u * ch
 
 
-def bell_state(bore, f, sections=400, hand=None, stopped=False):
-    """Pressure and flow where the bell starts, for a flow of 1 m3/s out of it."""
-    u = np.ones_like(f, complex)
+def bell_state(bore, f, sections=400, hand=None, stopped=False, mute=None, opening=0.0):
+    """Pressure and flow where the bell starts, for a flow of 1 m3/s into the room. mute: one of model/mutes.py, in the place of the hand."""
+    u, inside = np.ones_like(f, complex), 0.0
     p = radiation_impedance(f, bore.bell_radius) * u
+    if mute:
+        hand, (p, u, inside) = None, mute.before(bore, f, opening)
     # Sections get longer away from the open end, where the bore changes slowly.
-    edges = bore.bell_length * np.linspace(0, 1, sections + 1) ** 1.5
+    edges = inside + (bore.bell_length - inside) * np.linspace(0, 1, sections + 1) ** 1.5
     for a, b in zip(edges[:-1], edges[1:]):
         middle = (a + b) / 2
         radius = bore.bell(middle)
@@ -103,14 +105,14 @@ def bell_state(bore, f, sections=400, hand=None, stopped=False):
     return p, u
 
 
-def bell_waves(bore, f, hand=None, stopped=False):
+def bell_waves(bore, f, hand=None, stopped=False, mute=None, opening=0.0):
     """(reflectance, transmittance) of the bell, seen from the tube.
 
     Transmittance: pressure in the open air at 1 m on the axis, without the travel time, per unit of arriving wave."""
-    p, u = bell_state(bore, f, hand=hand, stopped=stopped)
+    p, u = bell_state(bore, f, hand=hand, stopped=stopped, mute=mute, opening=opening)
     z = bore.tube_impedance
     arriving = (p + z * u) / 2
-    x = 2 * np.pi * f / C * bore.bell_radius
+    x = 2 * np.pi * f / C * (mute.source_radius(bore) if mute else bore.bell_radius)
     # Sound goes all around at low frequency, and to the front only once the bell is wide for the wavelength.
     return (p - z * u) / 2 / arriving, 1j * f * RHO / (2 * arriving) * (1 + 2 * x * x) / (1 + x * x)
 
