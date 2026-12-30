@@ -1,5 +1,6 @@
 """The trumpet as delivered: every note speaks, in tune, at every dynamic, and the player does what the notes ask."""
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -95,6 +96,13 @@ def test_slurs_keep_the_sound_going():
     assert max(holes) < 0.03 and np.percentile(holes, 90) < 0.01
 
 
+def test_legato_notes_in_a_row_are_all_slurred():
+    """Also when their times, added up, miss each other by a rounding error."""
+    row = [Note(3.9 + 0.14 * k, 0.14, 60 + k % 12, articulation="legato") for k in range(40)]
+    assert [s.slurred for s in segments(row)] == [False] + 39 * [True]
+    assert not any(s.slurred for s in segments([replace(n, articulation="tenuto") for n in row]))
+
+
 def test_slurs_start_softly():
     """A slurred note grows into its place: nothing at its start much louder than the louder of the two notes."""
     def one(item):
@@ -105,6 +113,17 @@ def test_slurs_start_softly():
     some = [(a, b, layer) for a in TRUMPET.notes for b in TRUMPET.notes if 0 < abs(a - b) <= 12 for layer in (1, 3)][::7]
     bumps = run(one, some)
     assert max(bumps) < 4.5 and np.percentile(bumps, 90) < 2
+
+
+def test_slurs_do_not_click():
+    """No pulse of the wave stands out where a slurred note takes over."""
+    pitches = (65, 68, 70, 71, 72, 75, 72, 70, 68, 70, 72, 70, 68, 65, 63, 65)
+    x = np.abs(play(*[Note(0.3 * k, 0.3, p, articulation="legato") for k, p in enumerate(pitches)]))
+
+    def peak(a, b):
+        return x[int(a * FS):int(b * FS)].max()
+    over = [20 * np.log10(peak(t, t + 0.07) / max(peak(t - 0.06, t - 0.005), peak(t + 0.09, t + 0.15))) for t in 0.3 * np.arange(1, len(pitches))]
+    assert max(over) < 2
 
 
 def test_natural_intonation_and_fingering():
