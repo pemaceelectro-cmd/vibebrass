@@ -126,7 +126,7 @@ def fdn(left, right, n, pos, lines, delay, coef, state, sign, io_gain, turn_dept
 def process(
     sources, out, frames, chunk, levels,
     # direct and image paths
-    direct_whole, direct_taps, image_whole, image_taps, image_class, class_coef, mix,
+    direct_whole, direct_taps, image_whole, image_taps, image_class, class_coef, mix, send,
     # early diffuse field
     field_delay, field_gain, field_group, field_coef,
     # late reverb
@@ -154,7 +154,7 @@ def process(
             line = source_lines[s]
             write_line(line, source_size, p, x, n)
             for i in range(n):
-                work[0, i] += x[i]
+                work[0, i] += send[s] * x[i]
         # heard: what one microphone gets, by class of reflection, the direct sound last.
         classes = bus.shape[1]
         for m in range(mix.shape[0]):

@@ -8,6 +8,7 @@ import numpy as np
 
 from vibebrass import wav
 from vibebrass.acoustics.scene import ROOMS
+from vibebrass.performance.ensemble import Ensemble, Musician
 from vibebrass.performance.player import Note, Player, Style
 from vibebrass.performance.stage import in_room
 from vibebrass.plugin import container, instrument_file
@@ -36,10 +37,14 @@ def play(notes, style=Style(), on=TRUMPET, **kw):
     return wav.to_file_rate(out)
 
 
-def hall(x, room="chamber_hall", on=TRUMPET, mute=""):
+def place(room):
+    """(room, microphones, conductor)."""
     space = ROOMS[room]
-    return in_room(space, Library().build(Library().load("microphones", "chamber_ortf" if room == "chamber_hall" else "hall_ortf")),
-                   (space.width / 2, 0.3 * space.length), [(x, on[0].source_radius(mute), (0.0, -1.5))], backward=on is HORN)
+    return space, Library().build(Library().load("microphones", "chamber_ortf" if room == "chamber_hall" else "hall_ortf")), (space.width / 2, 0.3 * space.length)
+
+
+def hall(x, room="chamber_hall", on=TRUMPET, mute=""):
+    return in_room(*place(room), [(x, on[0].source_radius(mute), (0.0, -1.5))], backward=on is HORN)
 
 
 def chromatic(on=TRUMPET):
@@ -297,8 +302,87 @@ EFFECTS = {"trumpet_14_effects": lambda: effects(TRUMPET, (67, 74)), "trumpet_15
            "trombone_tenor_10_effects": lambda: effects(TENOR, (53, 62)), "trombone_tenor_11_big_band_effects_chamber_hall": lambda: big_band(TENOR, 12, 0.2),
            "trombone_bass_05_effects": lambda: effects(BASS, (48, 55)), "horn_09_effects": lambda: effects(HORN, (60, 67)),
            "horn_10_rips_chamber_hall": horn_rips, "tuba_09_effects": lambda: effects(TUBA, (41, 48))}
+
+
+def group(players, voices, beat, layer=2.0, articulation="normal", layout="arc", room="chamber_hall", style=Style(equal=0.5), human=1.0):
+    """players: [(instrument, channel)]. voices: channel -> text of `tune`, or notes."""
+    parts = {c: tune(v, beat, layer, articulation)[0] if isinstance(v, str) else v for c, v in voices.items()}
+    played = Ensemble([Musician(*on, channel, style) for on, channel in players], layout, human=human).play(parts)
+    assert not played.refused and not played.broken and not played.unheard
+    return played.in_room(*place(room))
+
+
+def unison():
+    """The same phrase by one, two, then four trumpets on one channel."""
+    text = "65:1:legato 70:1.5:legato 72:.5:legato 74:2:tenuto 77:1:staccato 75:1:staccato 74:1 72:1 70:1:accent 74:1:legato 72:3:tenuto 0:1"
+    style = Style(equal=0.5, vibrato_cents=10, automatic_vibrato=True)
+    return np.concatenate([group([(TRUMPET, 1)] * n, {1: text}, 0.45, 2.4, style=style) for n in (1, 2, 4)], axis=1)
+
+
+# "Old Hundredth", Geneva, 1551, harmonised here for four voices, in B flat: four lines of eight notes.
+HYMN = {1: ((70, 70, 69, 67, 65, 70, 72, 74), (74, 74, 74, 72, 70, 75, 74, 72), (70, 72, 74, 72, 70, 67, 69, 70), (77, 74, 70, 72, 75, 74, 72, 70)),
+        2: ((65, 65, 65, 62, 62, 62, 65, 65), (65, 65, 62, 65, 62, 67, 65, 65), (65, 65, 65, 65, 62, 63, 65, 65), (70, 70, 67, 65, 67, 65, 63, 62)),
+        3: ((62, 62, 60, 58, 58, 58, 57, 58), (58, 58, 58, 57, 58, 63, 58, 57), (62, 60, 62, 57, 58, 60, 60, 62), (65, 65, 62, 60, 63, 58, 57, 58)),
+        4: ((46, 46, 53, 55, 50, 55, 53, 46), (46, 46, 55, 53, 55, 48, 50, 53), (46, 45, 46, 53, 55, 48, 53, 46), (50, 46, 55, 53, 48, 53, 53, 46))}
+
+
+def hymn(voice, lines=range(4), lower=0):
+    """Long first and last notes, and a breath after each line."""
+    beats = (2, 1, 1, 1, 1, 1, 1, 2.6)
+    return " ".join(" ".join(f"{p - lower}:{b}" for p, b in zip(HYMN[voice][k], beats)) + " 0:.4" for k in lines)
+
+
+def horn_layouts():
+    """The last line of the hymn by four horns: in a line, in a square, in an arc, in two rows."""
+    return np.concatenate([group([(HORN, c) for c in HYMN], {c: hymn(c, [3], 5) for c in HYMN}, 0.75, 2.2, "tenuto", layout) for layout in ("line", "square", "arc", "two_rows")], axis=1)
+
+
+def horn_quartet():
+    return group([(HORN, c) for c in HYMN], {c: hymn(c, lower=5) for c in HYMN}, 0.8, 2.0, "tenuto", "square", "concert_hall")
+
+
+def trumpet_trio():
+    """An original fanfare."""
+    voices = {1: "77:1:accent 77:.5:staccato 77:.5:staccato 77:1:accent 77:1 77:2:tenuto 0:1 79:1:accent 79:.5:staccato 79:.5:staccato 77:1:accent 77:1 77:2:tenuto 0:2 77:.5:staccato 79:.5:staccato 81:1 79:1:accent 81:1:accent 82:4:accent",
+              2: "74:1:accent 74:.5:staccato 74:.5:staccato 74:1:accent 72:1 74:2:tenuto 0:1 75:1:accent 75:.5:staccato 75:.5:staccato 72:1:accent 72:1 74:2:tenuto 0:1 70:.5:staccato 72:.5:staccato 74:1 77:1 75:1:accent 77:1:accent 77:4:accent",
+              3: "70:1:accent 70:.5:staccato 70:.5:staccato 70:1:accent 69:1 70:2:tenuto 0:1 70:1:accent 70:.5:staccato 70:.5:staccato 69:1:accent 69:1 70:2:tenuto 62:.5:staccato 63:.5:staccato 65:2 72:1 72:1:accent 72:1:accent 74:4:accent"}
+    return group([(TRUMPET, c) for c in voices], voices, 0.42, 3.0, layout="line")
+
+
+def trombone_duet():
+    """An original slow duet."""
+    voices = {1: "62:1.5 63:.5 65:2 67:1 65:1 63:1 62:1 60:3:tenuto 0:1 63:1.5 62:.5 60:2 62:1 60:1 58:1 57:1 58:4:tenuto",
+              2: "58:1.5 60:.5 62:2 63:1 62:1 60:1 58:1 57:3:tenuto 0:1 60:1.5 58:.5 57:2 58:1 57:1 53:1 51:1 50:4:tenuto"}
+    return group([(TENOR, c) for c in voices], voices, 0.7, 2.0, "legato", "line", "concert_hall", Style(equal=0.5, vibrato_cents=8, vibrato_hz=4.8, automatic_vibrato=True))
+
+
+def quintet():
+    """"When the Saints Go Marching In", traditional, arranged here for two trumpets, horn, trombone and tuba."""
+    tune_ = ("0:1 70:1 74:1 75:1 77:4:tenuto 0:1 70:1 74:1 75:1 77:4:tenuto 0:1 70:1 74:1 75:1 77:2:accent 74:2 70:2 74:2 72:4:tenuto 0:1 74:1 74:1 72:1 "
+             "70:3:tenuto 70:1 74:2 77:1 77:1 75:4:tenuto 0:2 74:1 75:1 77:2:accent 74:2 70:2 72:2 70:4:tenuto 70:3:accent")
+    below = {"70": "65", "72": "69", "74": "70", "75": "72", "77": "74", "0": "0"}
+    second = " ".join(":".join((below[p], rest)) for p, rest in (item.split(":", 1) for item in tune_.split()))
+    horn = "0:4 " + " ".join(f"{p}:4:tenuto:2" for p in (62, 62, 65, 65, 62, 62, 63, 63, 62, 68, 67, 67, 65, 63, 62)) + " 62:3:accent"
+    trombone = ("0:4 0:1 53:1 55:1 57:1:glissando 58:4:tenuto 0:1 53:1 55:1 57:1:glissando 58:2 56:2 53:2 58:2 62:2 58:2 57:2 55:1 53:1 51:4:tenuto 50:2 53:2 56:4:tenuto "
+                "55:2 58:2 60:1 58:1 55:2 53:2 58:2 57:1 55:1 53:1 51:1 50:1 53:1 57:1:glissando 58:1:tenuto 58:3:accent")
+    one, five, four = "34:1 0:1 29:1 0:1 ", "29:1 0:1 36:1 0:1 ", "39:1 0:1 34:1 0:1 "
+    tuba = "0:4 " + one * 6 + five * 2 + one * 2 + four * 2 + one + five + "34:1 0:1 29:1 33:1 34:3:accent"
+    voices = {1: tune_, 2: second, 3: horn, 4: trombone, 5: tuba}
+    return group([(on, c) for c, on in enumerate((TRUMPET, TRUMPET, HORN, TENOR, TUBA), 1)], voices, 0.3, 2.8,
+                 style=Style(equal=0.5, vibrato_cents=12, automatic_vibrato=True))
+
+
+def octet():
+    """The whole hymn by eight players: two trumpets, trumpet and horn, horn and trombone in unison, then bass trombone, and tuba an octave lower."""
+    voices = {c: hymn(c) for c in HYMN} | {5: hymn(4, lower=12)}
+    return group([(TRUMPET, 1), (TRUMPET, 1), (TRUMPET, 2), (HORN, 2), (HORN, 3), (TENOR, 3), (BASS, 4), (TUBA, 5)], voices, 0.72, 2.9, "tenuto", "two_rows", "concert_hall")
+
+
+ENSEMBLES = {"01_unison_of_one_two_four_trumpets": unison, "02_four_horns_line_square_arc_two_rows": horn_layouts, "03_four_horns_in_a_square_concert_hall": horn_quartet,
+             "04_three_trumpets_in_a_line": trumpet_trio, "05_two_trombones_concert_hall": trombone_duet, "06_quintet_in_an_arc": quintet,
+             "07_eight_players_in_two_rows_concert_hall": octet}
 ALL = {f"trumpet_{n}": f for n, f in SAMPLES.items()} | {f"trombone_{n}": f for n, f in TROMBONES.items()} | \
-    {f"horn_{n}": f for n, f in HORNS.items()} | {f"tuba_{n}": f for n, f in TUBAS.items()} | MUTED | EFFECTS
+    {f"horn_{n}": f for n, f in HORNS.items()} | {f"tuba_{n}": f for n, f in TUBAS.items()} | MUTED | EFFECTS | {f"ensemble_{n}": f for n, f in ENSEMBLES.items()}
 
 if __name__ == "__main__":
     ask = argparse.ArgumentParser(description=__doc__)

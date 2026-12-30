@@ -195,10 +195,31 @@ every note without an effect.
 - **Flutter.** The tongue stops up to 85 % of the breath, 25 times per second, never quite evenly; there is 35 % more breath in between. The level stays within 5 dB of that of
   the plain note. It is strong in the high notes, and lighter in the middle of the horn and of the trombones, where the tube holds the note between two beats.
 
+## Ensembles
+
+One to eight musicians, of any instruments (`performance/ensemble.py`), in a room (`on_stage` in `performance/stage.py`). Nobody had listened to them when this was written.
+The single players and their samples are the same as before.
+
+- **Channels.** A musician plays what comes on one MIDI channel, with its breath, wheel and hand. Those who share a channel play in unison. Notes that an instrument does not have
+  are reported per musician, as well as the channels that nobody listens to.
+- **Differences.** Every musician has its own small ones, always the same for the same `seed`: habits of tuning (1.5 cents), loudness, brightness and vibrato, whose phase is free, and notes that
+  start up to 18 ms early or late, 7 ms being usual. A unison is also spread over 8 cents, evenly, so that two players are heard as two. Time is bent as a whole: slurs stay slurs. `human` scales
+  all this, 0 being exact. These values are assumptions.
+- **Intonation.** `Musician.style` has `equal` at 0.5: players who listen to each other correct half of what their instruments do, by assumption. A chord of natural harmonics would
+  otherwise have notes 14 cents flat beside others 20 cents sharp. 0 gives them back.
+- **Places.** `line`, `square` (its corners for four players, filled from the front otherwise), `arc` (all facing the conductor) and `two_rows` (those behind between those in front), 1.3 m apart,
+  the first row 1.5 m from the conductor. Musicians are numbered from the left of the front row, as the hall sees them.
+- **Bells.** Trumpets and trombones point ahead, horns behind and to the right of the player, tubas up. Each player is two sources of the room, the sound on the axis and the duller one from behind. The
+  direct sound and each of the 24 reflections take a share of both, after the angle at which they leave the bell; the diffuse field gets their mean. So a horn is brilliant in the wall
+  behind it. Against `in_room`, which the samples of single players use, a player alone is within 1.7 dB in every octave from 125 Hz to 8 kHz, except the tuba: up to 6 dB
+  duller, since its bell is no longer taken as pointing at the microphones.
+- **Load.** Eight horns take 50 % of a core, and the room 6 %.
+- **Not computed.** Players do not hide each other, nor hear each other: nobody follows a leader.
+
 ## Missing
 
 - Pedal notes of the trombones.
 
-- The harmon with its stem, growl, ensembles, scores, the editor, the plug-in.
+- The harmon with its stem, growl, scores, the editor, the plug-in.
 - The noise of the breath taken between phrases.
 - An ear: brightness, attacks, noises and levels have to be judged by listening.

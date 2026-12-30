@@ -14,6 +14,12 @@ CLASS_HITS = ((1, 0, 0), (0, 1, 0), (0, 0, 1), (2, 0, 0), (1, 1, 0), (1, 0, 1), 
 IMAGES = 24     # 6 of order 1, 18 of order 2
 
 
+def mirrors():
+    """[IMAGES, 3]: -1 for the axes that an image has the other way round, in the order of `image_sources`."""
+    middle = np.array([0.5, 0.5, 0.5])
+    return np.sign(image_sources(middle + 0.1, (1, 1, 1))[0] - image_sources(middle, (1, 1, 1))[0])
+
+
 def image_sources(source, size):
     """Return (positions [IMAGES, 3], class index, order) of a source in the room."""
     axis = ((0, 0), (0, 1), (1, 0), (1, 1), (-1, 0), (-1, 1))   # (m, q)

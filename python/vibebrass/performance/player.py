@@ -128,8 +128,10 @@ class Note:
 @dataclass(frozen=True)
 class Style:
     equal: float = 0.0                  # 0: the pitch of the instrument; 1: equal temperament
+    tuning: float = 0.0                 # cents, of the whole instrument: a player is never quite in tune with the others
     vibrato_cents: float = 0.0          # the modulation wheel at its end
     vibrato_hz: float = 5.2
+    vibrato_phase: float = 0.0          # turns, where it begins: players do not start theirs together
     automatic_vibrato: bool = False     # only on long notes, after a moment
     life: float = 1.0                   # small wavering of the breath and of the lips
     brightness: float = 0.0             # -1 dark, 1 brilliant: a shelf on what is heard, the instrument stays the same
@@ -460,8 +462,8 @@ class Player:
                 if s.stop - s.start > 0.5:
                     depth = np.maximum(depth, _smooth((t - s.start - 0.3) / 0.35) * (t < s.stop))
         turns = np.cumsum(style.vibrato_hz * (1 + 0.04 * style.life * _wander(rng, n, 1.0))) / RATE
-        wave = depth * np.sin(2 * np.pi * turns)
-        cents = waver + style.vibrato_cents * wave
+        wave = depth * np.sin(2 * np.pi * (turns + style.vibrato_phase))
+        cents = style.tuning + waver + style.vibrato_cents * wave
         gusts = gusts * 10 ** (style.vibrato_cents * wave / 20 * 0.02)     # a fifth of a dB of breath or so per 10 cents
         moves, slot, fade, before = [], 0, np.zeros(n), None
         tongue = np.ones(n)

@@ -1,0 +1,150 @@
+"""One to eight musicians, of any instruments. Each listens to one MIDI channel; those who share one play in unison, not quite together."""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field, replace
+
+import numpy as np
+
+from .. import wav
+from .player import Player, Style
+from .stage import BELLS, Placed, behind, on_stage, seats
+
+LARGEST, CHANNELS = 8, 16
+# What makes two players of the same part differ, with `human` at 1. Assumptions, to be judged by ear.
+TUNING, TUNING_SPREAD = 1.5, 4.0        # cents: standard deviation of each, and half of the distance between the ends of a unison
+LATE, TIMING, LATEST = 0.003, 0.007, 0.018      # s: standard deviation of the habit of each, and of each note; the most for a note
+LAYER = 0.12                            # of the loudness, in dynamics
+BRIGHTNESS = 0.10
+VIBRATO_HZ, VIBRATO_DEPTH = 0.04, 0.12  # as shares
+CROSS = 0.005                           # s, from the directivity of one mute to that of the next
+
+
+@dataclass(frozen=True)
+class Musician:
+    instrument: object
+    calibration: object
+    channel: int                        # MIDI, 1 to 16
+    # Players who listen to each other correct a part of what their instruments do: half of it, by assumption.
+    style: Style = Style(equal=0.5)
+
+
+@dataclass(frozen=True)
+class Part:
+    """What a channel receives. The curves are those of `Player.controls`."""
+    notes: list
+    breath: tuple | None = None
+    wheel: tuple | None = None
+    hand: tuple | None = None
+
+
+@dataclass(frozen=True)
+class Performance:
+    players: list                       # `Placed`, one per musician
+    refused: dict = field(default_factory=dict)         # musician, from 0 -> notes that the instrument does not have
+    broken: dict = field(default_factory=dict)          # musician, from 0 -> glissandos that are only slurred
+    unheard: tuple = ()                 # channels with notes that nobody listens to
+
+    def in_room(self, room, setup, conductor, tail=2.0, only=None):
+        return on_stage(room, setup, conductor, self.players, tail, only)
+
+
+def _onsets(notes):
+    return np.array(sorted({n.start for n in notes}))
+
+
+class Ensemble:
+    def __init__(self, musicians, layout="arc", spacing=1.3, human=1.0, seed=1):
+        """spacing: m between two players. human: 0 plays exactly together and in tune, 1 is usual."""
+        self.musicians = tuple(musicians)
+        if not 1 <= len(self.musicians) <= LARGEST:
+            raise ValueError(f"an ensemble has 1 to {LARGEST} musicians")
+        if any(m.channel not in range(1, CHANNELS + 1) for m in self.musicians):
+            raise ValueError(f"a MIDI channel goes from 1 to {CHANNELS}")
+        self.seats, self.human, self.seed = seats(layout, len(self.musicians), spacing), human, seed
+        self.styles = self._styles()
+
+    def _rng(self, k, use):
+        return np.random.default_rng((self.seed, k, use))
+
+    def _styles(self):
+        """That of each musician, with its small differences."""
+        out = [None] * len(self.musicians)
+        for channel in {m.channel for m in self.musicians}:
+            group = [k for k, m in enumerate(self.musicians) if m.channel == channel]
+            # A unison is spread evenly: by chance alone, two players could be too close to be heard as two.
+            spread = self._rng(channel, 0).permutation(np.linspace(-1, 1, len(group))) if len(group) > 1 else [0.0]
+            for k, place in zip(group, spread):
+                style, x = self.musicians[k].style, self.human * self._rng(k, 1).standard_normal(4)
+                out[k] = replace(
+                    style, seed=style.seed + self.seed * 1000 + 10 * k, tuning=style.tuning + TUNING * x[0] + self.human * TUNING_SPREAD * place,
+                    brightness=float(np.clip(style.brightness + BRIGHTNESS * x[1], -1, 1)), vibrato_hz=style.vibrato_hz * (1 + VIBRATO_HZ * x[2]),
+                    vibrato_cents=style.vibrato_cents * max(0.0, 1 + VIBRATO_DEPTH * x[3]), vibrato_phase=style.vibrato_phase + self.human * self._rng(k, 2).random())
+        return out
+
+    def _own(self, k, part):
+        """The part as musician k plays it: a little early or late, louder or softer. Time is bent as a whole, so that notes that touch or overlap still do."""
+        rng, notes = self._rng(k, 3), part.notes
+        onsets = _onsets(notes)
+        if not self.human or not len(onsets):
+            return part
+        late, louder = self.human * LATE * rng.standard_normal(), self.human * LAYER * float(np.clip(rng.standard_normal(), -2, 2))
+        gaps = np.diff(onsets, prepend=-np.inf, append=np.inf)
+        most = np.minimum(self.human * LATEST, 0.2 * np.minimum(gaps[:-1], gaps[1:]))
+        moved = np.maximum(np.clip(late + self.human * TIMING * rng.standard_normal(len(onsets)), -most, most), -onsets)
+
+        def when(t):
+            return t + np.interp(t, onsets, moved)
+
+        def curve(c):
+            return None if c is None else (when(np.asarray(c[0], float)), c[1])
+
+        own = []
+        for n in notes:
+            start = float(when(n.start))
+            own.append(replace(n, start=start, duration=float(when(n.start + n.duration)) - start, layer=n.layer + louder * np.clip(1 + n.layer, 0, 1)))
+        breath = curve(part.breath)
+        if breath is not None:
+            layers = np.asarray(breath[1], float)
+            breath = breath[0], layers + louder * np.clip(1 + layers, 0, 1)         # silence stays silence
+        return Part(own, breath, curve(part.wheel), curve(part.hand))
+
+    def play(self, parts, tail=0.5, threads=4):
+        """parts: channel -> `Part`, or a list of notes. `Performance`, each musician being computed alone."""
+        parts = {channel: p if isinstance(p, Part) else Part(list(p)) for channel, p in parts.items()}
+        length = max((n.start + n.duration for p in parts.values() for n in p.notes), default=0.0)
+
+        def one(k):
+            m = self.musicians[k]
+            part = self._own(k, parts.get(m.channel, Part([])))
+            player = Player(m.instrument, m.calibration, self.styles[k])
+            if not part.notes:
+                silence = np.zeros(int((length + tail) * wav.RATE))
+                return silence, silence, [], []
+            out, refused = player.render(part.notes, part.breath, part.wheel, tail, part.hand)
+            ahead = wav.to_file_rate(out)
+            written = {id(own): n for own, n in zip(part.notes, parts[m.channel].notes)}        # what is reported is what was asked
+            return ahead, _back(m.instrument, part.notes, ahead), [written[id(n)] for n in refused], [written[id(n)] for n in player.broken_glissandos(part.notes)]
+
+        with ThreadPoolExecutor(threads) as pool:
+            played = list(pool.map(one, range(len(self.musicians))))
+        placed = [Placed(ahead, back, seat, BELLS[m.instrument.kind]) for (ahead, back, _, _), seat, m in zip(played, self.seats, self.musicians)]
+        heard = {m.channel for m in self.musicians}
+        return Performance(placed, {k: p[2] for k, p in enumerate(played) if p[2]}, {k: p[3] for k, p in enumerate(played) if p[3]},
+                           tuple(sorted(c for c, p in parts.items() if p.notes and c not in heard)))
+
+
+def _back(instrument, notes, ahead):
+    """What goes behind the bell. A mute makes its opening smaller, from the first note that has it."""
+    changes = [(0.0, notes[0].mute)]
+    for n in sorted(notes, key=lambda n: n.start):
+        if n.mute != changes[-1][1]:
+            changes.append((n.start, n.mute))
+    radius = {mute: instrument.source_radius(mute) for _, mute in changes if not mute or mute in instrument.mutes}
+    every = {mute: behind(ahead, r) for mute, r in radius.items()}
+    t, out = np.arange(len(ahead)) / wav.RATE, None
+    for start, mute in changes:
+        if mute not in every:           # its notes were refused
+            continue
+        out = every[mute] if out is None else out + np.clip((t - start) / CROSS + 1, 0, 1) * (every[mute] - out)
+    return np.zeros(len(ahead)) if out is None else out
