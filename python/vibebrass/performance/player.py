@@ -19,9 +19,10 @@ PUSH_TIME = 0.05                        # s
 # A note builds up from nothing, over many round trips in the tube. To help it, the lips lose less at first, and part from closed.
 FIRM_TIME = 0.12                        # s
 # A slur has no tongue: the player eases the breath (`slur_ease`, `leap_ease`) within EASE_TIME and gives it back over EASE_BACK, so that the new note
-# grows into its place. Its lips buzz for a shorter time than after the tongue.
+# grows into its place. Its lips buzz for a shorter time than after the tongue, and no more than the note needs to come: a slight dip between two slurred
+# notes is wanted. A buzz that fills it makes the new note sound tongued.
 EASE_TIME, EASE_BACK = 0.005, 0.040     # s
-SLUR_BUZZ_RISE, SLUR_BUZZ_TIME = 0.005, 0.04    # s
+SLUR_BUZZ_RISE, SLUR_BUZZ_TIME = 0.010, 0.04    # s
 PERIODS = 6                             # of a low note on a slide instrument: the least time of that buzz
 # The lips also buzz by themselves at the pitch of the note, as a player does without the instrument: their opening at rest moves by this share,
 # for a few periods, until the tube answers.
@@ -43,12 +44,12 @@ class Leap:
 # Of an instrument with a slide, set by measurement: the fewest pulses that stand out of the wave, without holes. Style says those of the valves.
 # In a scale the lips hardly move from one harmonic to the next, and need less help.
 STEP = 3                                # semitones
-SLIDE_LEAPS = {"step up": Leap(1.0, 0.5, 0.030, 0.020), "step down": Leap(2.0, 0.5, 0.030, 0.020),
-               "up": Leap(2.0, 0.5, 0.020, 0.010), "down": Leap(3.0, 0.5, 0.010, 0.010), "valve": Leap(1.5, 0.5, 0.030, 0.020)}
+SLIDE_LEAPS = {"step up": Leap(0.7, 0.5, 0.030, 0.020), "step down": Leap(1.4, 0.5, 0.030, 0.020),
+               "up": Leap(1.4, 0.5, 0.020, 0.010), "down": Leap(2.1, 0.5, 0.010, 0.010), "valve": Leap(1.0, 0.5, 0.030, 0.020)}
 # Of a horn: in the low notes a tube that gets shorter fades; above, it glides, slowly and with little breath, or it would swell. It also glides in a
 # step down to the 4th harmonic or above: two lengths heard at once sometimes stop it.
-HORN_LEAPS = {"step up": Leap(2.0, 0.0, 0.020, 0.020), "step down": Leap(3.0, 0.5, 0.030, 0.020),
-              "up": Leap(2.1, 0.5, 0.020, 0.010), "down": Leap(3.0, 0.5, 0.010, 0.010), "valve": Leap(1.2, 0.5, 0.040, 0.030),
+HORN_LEAPS = {"step up": Leap(1.5, 0.2, 0.020, 0.020), "step down": Leap(2.1, 0.5, 0.030, 0.020),
+              "up": Leap(1.5, 0.5, 0.020, 0.010), "down": Leap(2.7, 0.5, 0.010, 0.010), "valve": Leap(0.8, 0.5, 0.040, 0.030),
               "glide": Leap(0.0, 0.6, 0.060, 0.030), "glide down": Leap(1.8, 0.75, 0.025, 0.020),
               # From a stopped note, which takes far more breath than an open one.
               "stopped up": Leap(1.7, 0.8, 0.030, 0.010), "stopped down": Leap(3.0, 0.8, 0.030, 0.010), "opened": Leap(1.0, 0.9, 0.050, 0.010)}
@@ -97,9 +98,9 @@ class Style:
     life: float = 1.0                   # small wavering of the breath and of the lips
     brightness: float = 0.0             # -1 dark, 1 brilliant: a shelf on what is heard, the instrument stays the same
     slur: float = 0.020                 # s, for the lips to change note
-    slur_buzz: float = 4.0              # of the lips on the new note at mf, when the harmonic changes: less when soft, more when loud
+    slur_buzz: float = 2.4              # of the lips on the new note at mf, when the harmonic changes: less when soft, more when loud
     slur_ease: float = 0.2              # the breath gives way by this share between two slurred notes,
-    leap_ease: float = 0.3              # and by this one when the harmonic changes
+    leap_ease: float = 0.5              # and by this one when the harmonic changes
     valve: float = 0.020                # s, for a valve to move
     glide: float = 0.030                # s, for the tube to change length under a slur that stays on its harmonic
     slide_time: float = 0.045           # s, for a slide to start and stop under a slur,
