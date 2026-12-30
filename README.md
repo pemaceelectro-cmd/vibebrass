@@ -4,7 +4,8 @@ Brass instruments computed, not sampled: lips, mouthpiece, tube and bell, simula
 
 This is the reference engine, in Python with Numba. **So far it plays a trumpet in B flat, a tenor trombone and a bass
 trombone, with the glissando of their slide, a double horn, open or stopped by hand,
-and a contrabass tuba in B flat, with their mutes: straight, cup, harmon and plunger.** Ensembles, scores, the editor and the plug-in come next.
+and a contrabass tuba in B flat, with their mutes: straight, cup, harmon and plunger. Notes can be scooped, ripped,
+fall or rise at their end, and flutter.** Ensembles, scores, the editor and the plug-in come next.
 
 ## Get started
 
@@ -17,7 +18,7 @@ pip install -e "python[dev]"
 python python/tools/render_samples.py out
 ```
 
-The last line writes 42 WAV files, 48 kHz and 24 bits, in the folder `out`. The first run compiles the engine, which takes a little longer.
+The last line writes 50 WAV files, 48 kHz and 24 bits, in the folder `out`. The first run compiles the engine, which takes a little longer.
 
 ```python
 from vibebrass import wav
@@ -29,6 +30,7 @@ player = Player(trumpet, calibration, Style(vibrato_cents=12, automatic_vibrato=
 sound, refused = player.render([Note(0.0, 0.5, 65, 2, "accent"), Note(0.5, 2.0, 70, 3)])       # start, duration, MIDI note, 0 pp to 4 ff
 wav.write("two_notes.wav", wav.to_file_rate(sound))
 wah, _ = player.render([Note(0.0, 0.5, 65, mute="plunger", opening=0.0), Note(0.5, 1.5, 70, mute="plunger", opening=(0.0, 1.0))])       # closed, then a "wah"
+jazz, _ = player.render([Note(0.0, 0.8, 67, 3, approach=-2), Note(0.8, 1.2, 74, 3, leave=-9), Note(2.0, 1.0, 70, 3, flutter=1.0)])       # a scoop, a fall, a flutter tongue
 ```
 
 ## Tools

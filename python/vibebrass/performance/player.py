@@ -10,7 +10,8 @@ from ..calibration.notes import homeward_delay
 from ..dsp import brass_kernel as kernel
 from ..dsp.air_column import FS
 from ..dsp.voice import Voice
-from ..model.instrument import LAYERS, OutOfRange
+from ..model.bore import C
+from ..model.instrument import LAYERS, SLIDE_STEPS, OutOfRange
 
 RATE = FS / kernel.HOP                  # Hz, of the controls
 TOP = len(LAYERS) - 1
@@ -31,6 +32,25 @@ FAST = 2.0                              # m/s, of a slide that makes its whole n
 TOUCH = 0.001                           # s: notes closer than this touch
 HAND_TIME = 0.06                        # s, for the hand to move a plunger from one note to the next
 HELPED = 0.1                            # s: a note that takes this long to rise by itself gets the whole help
+
+# Falls, doits, scoops and rips: the lips follow a curve of pitch, and so does the length of the tube, between the open tube and all the valves, or the whole slide.
+# At the end of what it has, the player goes to the next harmonic with the tube that gives the same pitch, and goes on. Valves pressed halfway leave the pitch to the
+# lips: here the tube glides. Horn players rip over the harmonics instead, without a valve, when there is more than a small interval.
+HALF_VALVE = 2.0                        # semitones above the open tube that the lips reach with a valve halfway
+RIP = 3.0                               # semitones: a horn glides up to there
+CHANGE_TIME = 0.012                     # s, from one harmonic to the next
+BEND_BUZZ = 0.4                         # of the lips while the harmonics change, when a note is left,
+APPROACH_BUZZ = {"horn": 1.8}            # and when it is approached: 1 on the other instruments
+FLUTTER_PUSH = 0.35                     # extra breath of a flutter tongue, as a share, for what it stops
+FLUTTER_TIME = 0.08                     # s, for it to reach its depth: at once, the first beat would stand out as a click
+SPARE = 5.0                             # semitones: up to there the tube glides on one harmonic, whatever the valves and the slide allow
+NEAREST = 40.0                          # samples, of the shortest homeward line
+SHORTEST, LONGEST = 24.0, kernel.LINE - 24.0        # samples, of the homeward line
+APPROACH_SHARE, LEAVE_SHARE = 0.5, 0.7  # of a note, at most
+APPROACH_HOLD = 0.03                    # s on the first pitch, for it to be heard
+FADING = 0.25                           # dynamics lost per semitone of a fall or of a doit,
+MOST_FADING = 2.5                       # and at most
+SOFTER, MOST_SOFTER = 0.12, 1.5         # the same for the start of a scoop or of a rip, which grows into its note
 
 
 @dataclass(frozen=True)
@@ -100,6 +120,9 @@ class Note:
     stopped: bool = False               # by the hand in the bell: only on a horn
     mute: str = ""                      # straight, cup, harmon or plunger, among those of the instrument. The time to put it in is up to the caller
     opening: float | tuple = 0.0        # of the plunger: 0 closed (+), 1 open (o). Several are spread over the note: (0, 1) is a "wah"
+    approach: float = 0.0               # semitones from the note to where it starts: -2 is a scoop, -12 a rip, 4 a plop
+    leave: float = 0.0                  # semitones from the note to where it ends: -7 is a fall, 5 a doit. The note after it is tongued
+    flutter: float = 0.0                # flutter tonguing: 1 is the usual depth
 
 
 @dataclass(frozen=True)
@@ -119,6 +142,12 @@ class Style:
     slide_time: float = 0.060           # s, for a slide to start and stop under a slur,
     slide_pace: float = 0.090           # and s more per meter of tube
     glissando: float = 0.7              # share of a note marked glissando during which the slide moves
+    approach_time: float = 0.07         # s of a scoop or a rip,
+    approach_pace: float = 0.015        # and s more per semitone
+    leave_time: float = 0.16            # s of a fall or a doit,
+    leave_pace: float = 0.030           # and s more per semitone
+    flutter_hz: float = 25.0            # of the tongue
+    flutter_depth: float = 0.85         # share of the breath that it stops
     breath_noise: float = 1.0           # factor on that of the instrument
     valve_noise_db: float = 0.0         # added to that of the instrument, valves and slide
     seed: int = 1
@@ -135,6 +164,8 @@ class Segment:
     stop: float
     note: Note
     slurred: bool                       # comes from the segment before without the tongue
+    begins: bool = True                 # not a note that comes back,
+    ends: bool = True                   # nor one that another cuts
 
 
 def marked_slurred(note):
@@ -165,13 +196,14 @@ def segments(notes, least=lambda note: 0.0):
             continue
         k = active[-1]
         if k == began:
-            out[-1] = Segment(out[-1].start, b, out[-1].note, out[-1].slurred)
+            out[-1] = replace(out[-1], stop=b, ends=b == held[k][1])
             continue
         # The tongue is used after a silence, and between notes that only touch unless they are marked legato.
         before = began >= 0
         overlap = before and (k < began or held[began][1] > held[k][0] + 1e-6)
         same_mute = before and held[began][2].mute == held[k][2].mute
-        out.append(Segment(a, b, held[k][2], same_mute and (overlap or marked_slurred(held[began][2]))))
+        left = before and held[began][2].leave and out[-1].ends
+        out.append(Segment(a, b, held[k][2], bool(same_mute and not left and (overlap or marked_slurred(held[began][2]))), a == held[k][0], b == held[k][1]))
         began = k
     return out
 
@@ -264,26 +296,118 @@ class Player:
     def _table(self, table, row, layer):
         return np.interp(layer, range(TOP + 1), table[row])
 
-    def _targets(self, row, layer, cents, place=0.0):
-        """Rows of the kernel for a way of playing a note, along time. place: of the plunger, from that of the way to the last one."""
+    def _way_out(self, row, bend):
+        """(semitones that the lips aim at, samples that the tube gains [2, time], which of the two is heard, where the harmonic changes) along a curve
+        that leaves a way: from the note outward."""
+        i = self.instrument
+        _, first, route = i.ways[row]
+        whole = first * FS / i.frequency(i.ways[row][0], 0.0, row)          # samples, of the harmonics of this tube
+        ripped = i.kind == "horn" and np.max(np.abs(bend)) > RIP
+        if i.kind == "slide":
+            route = i.bare_ways[i.bare(row)[0]][2]
+            now = i.slide(row)
+            shortest, longest = whole - 2 * now * FS / C, whole + 2 * (i.slide_length - now) * FS / C
+            longest = max(longest, 1.51 * shortest)         # the lips fill what the slide lacks to go from the third harmonic to the second
+        else:
+            route %= len(i.bare_routes)
+            side = len(i.valve_lengths) * (route // len(i.valve_lengths))
+            added = i.bare_routes[side:side + len(i.valve_lengths)] - i.bare_routes[route]
+            shortest, longest = (whole + 2 * added.min() * FS / C) * 2 ** (-HALF_VALVE / 12), whole + 2 * added.max() * FS / C
+        if np.max(np.abs(bend)) <= SPARE:
+            shortest = max(whole - i.air.delays[route] + NEAREST, whole * 2 ** (-SPARE / 12))
+            longest = whole * 2 ** (SPARE / 12)
+        if not ripped:          # not below the second harmonic of the whole tube
+            bend = np.maximum(bend, -12 * np.log2(longest / whole * first / 2))
+        harmonics = np.empty(len(bend), int)
+        each, n = whole / first * 2 ** (-bend / 12), first
+        for k, one in enumerate(each):
+            if ripped:
+                n = max(int(round(first * 2 ** (bend[k] / 12))), 2)
+            else:
+                while n * one > longest and n > 2 and (n - 1) * one >= shortest:
+                    n -= 1
+                while n * one < shortest and (n + 1) * one <= longest:
+                    n += 1
+            harmonics[k] = n
+        changes = np.flatnonzero(np.diff(harmonics)) + 1
+        if ripped:
+            return 12 * np.log2(harmonics / first), np.zeros((2, len(bend))), np.zeros(len(bend)), changes
+        # Each harmonic has its curve of lengths. They take turns: while one is heard, the other goes from the harmonic before to the next.
+        edges = np.r_[0, changes, len(bend)]
+        tubes = np.empty((2, len(bend)))
+        for m, (a, b) in enumerate(zip(edges[:-1], edges[1:])):
+            tubes[m % 2, a:b] = harmonics[a] * each[a:b]
+            middle = (a + b) // 2 if m and b < len(bend) else b if m else a
+            tubes[1 - m % 2, a:middle] = harmonics[a - 1] * each[a:middle]
+            tubes[1 - m % 2, middle:b] = harmonics[min(b, len(bend) - 1)] * each[middle:b]
+        heard = (np.searchsorted(changes, np.arange(len(bend)), "right") % 2).astype(float)
+        return bend, np.clip(tubes, shortest, longest) - whole, heard, changes
+
+    def _bend(self, segment, row, t):
+        """Of a note that is approached or left: (semitones by which the lips leave it along time, samples that the tube gains [2, time],
+        share of the second of these lengths, dynamics lost, share of the buzz)."""
+        note, style, last = segment.note, self.style, segment.stop - segment.start
+        bend, other, lost, buzz = np.zeros((4, len(t)))
+        tubes = np.zeros((2, len(t)))
+        window = np.hanning(int(CHANGE_TIME * RATE) + 2)[1:-1]
+        window, half = window / window.sum(), len(window) // 2
+
+        def add(curve, where, help_):
+            """where: the samples of the curve, from the note outward."""
+            aim, longer, heard, changes = self._way_out(row, curve[where])
+            if len(changes):
+                aim, heard = (np.convolve(np.pad(x, (half, len(window) - 1 - half), "edge"), window, "valid") for x in (aim, heard))
+                buzz[where] = help_
+            bend[where] += aim
+            tubes[:, where] += longer
+            other[where] = np.maximum(other[where], heard)
+        # Not further than the notes of the instrument.
+        lowest, highest = self.instrument.lowest - note.pitch, self.instrument.highest - note.pitch
+        approach, leave = np.clip([note.approach, note.leave], lowest, highest)
+        if approach and segment.begins:
+            hold = min(APPROACH_HOLD, 0.1 * last)
+            lasts = min(style.approach_time + style.approach_pace * abs(approach), APPROACH_SHARE * last)
+            left = 1 - _smooth((t - segment.start - hold) / lasts)
+            lost += min(SOFTER * abs(approach), MOST_SOFTER) * left
+            add(approach * left, np.flatnonzero(t < segment.start + hold + lasts + CHANGE_TIME)[::-1], APPROACH_BUZZ.get(self.instrument.kind, 1.0))
+        if leave and segment.ends:
+            lasts = min(style.leave_time + style.leave_pace * abs(leave), LEAVE_SHARE * last)
+            x = np.clip((t - segment.stop + lasts) / lasts, 0, 1)
+            add(leave * x ** 1.5, np.flatnonzero(t > segment.stop - lasts - CHANGE_TIME), BEND_BUZZ)
+            lost += min(FADING * abs(leave), MOST_FADING) * x
+        return bend, tubes, other, lost, buzz
+
+    def _flutter(self, rng, t, depth):
+        """What the tongue lets through: it closes and opens, never quite evenly."""
+        style = self.style
+        turns = np.cumsum(style.flutter_hz * (1 + 0.08 * _wander(rng, len(t), 6.0))) / RATE
+        strength = np.clip(style.flutter_depth * depth * (1 + 0.15 * _wander(rng, len(t), 12.0)), 0, 0.95) * _smooth((t - t[:1]) / FLUTTER_TIME)
+        return (1 + FLUTTER_PUSH * strength) * (1 - strength * (0.5 - 0.5 * np.cos(2 * np.pi * turns)) ** 1.5)
+
+    def _targets(self, row, layer, cents, place=0.0, bend=0.0, tube=0.0):
+        """Rows of the kernel for a way of playing a note, along time. place: of the plunger, from that of the way to the last one.
+        bend: semitones, of the lips; tube: samples that go with them."""
         i, c = self.instrument, self.calibration
         if np.any(place):
             size, last = len(i.routes) // len(i.fittings), int(np.max(np.ceil(place)))
             rows = [i.muted_row(i.bare(row)[0], "plunger", opening) for opening in i.mutes["plunger"].openings[:last + 1]]
             assert i.ways[rows[-1]][2] - i.ways[row][2] == last * size
-            every = [self._targets(r, layer, cents) for r in rows]
+            every = [self._targets(r, layer, cents, 0.0, bend, tube) for r in rows]
             share = [np.clip(1 - np.abs(place - k), 0, 1) for k in range(last + 1)]
             return tuple(sum(w * np.asarray(one[k]) for w, one in zip(share, every)) for k in range(len(every[0])))
         pitch = i.ways[row][0]
-        up = np.clip(layer, 0, TOP)
-        pressure = np.exp(self._table(np.log(c.pressure[row:row + 1]), 0, up)) * np.clip(1 + layer, 0, 1)    # below pp, down to nothing
+        loud = np.clip(layer, 0, TOP)
+        pressure = np.exp(self._table(np.log(c.pressure[row:row + 1]), 0, loud)) * np.clip(1 + layer, 0, 1)    # below pp, down to nothing
         shift = 2 ** (cents / 1200)
         f = i.frequency(pitch, self.style.equal, row) * shift
-        own, opening, mass = i.lips.settings(f, np.maximum(pressure, 200.0), up, c.lift[row])
-        trim = self._table(c.trim, row, up)
+        own, opening, mass = i.lips.settings(f, np.maximum(pressure, 200.0), loud, c.lift[row])
+        trim = self._table(c.trim, row, loud)
         natural = i.frequency(pitch, 0.0, row)
         # The way of the sound is that of the calibrated note, shorter by the change of pitch.
         delay = homeward_delay(i, row, natural, trim + 1200 * np.log2(f / natural))
+        if np.any(bend):
+            own, opening, mass = i.lips.settings(f * 2 ** (bend / 12), np.maximum(pressure, 200.0), loud, c.lift[row])
+            delay = np.clip(delay + tube, SHORTEST, LONGEST)
         return pressure, own, opening, mass, delay
 
     def _line(self, notes):
@@ -340,6 +464,7 @@ class Player:
         cents = waver + style.vibrato_cents * wave
         gusts = gusts * 10 ** (style.vibrato_cents * wave / 20 * 0.02)     # a fifth of a dB of breath or so per 10 cents
         moves, slot, fade, before = [], 0, np.zeros(n), None
+        tongue = np.ones(n)
         gate, plunger = np.zeros(n), self._hand(line, t, hand)
         rows = (kernel.LIP_FREQUENCY, kernel.LIP_OPENING, kernel.LIP_MASS)
         for k, s in enumerate(line):
@@ -353,7 +478,8 @@ class Player:
             here = np.arange(first, n)
             layer = np.interp(t[here], *breath) if breath is not None else np.full(len(here), float(np.clip(s.note.layer + a.layers, -1, TOP)))
             place = plunger[here] if s.note.mute == "plunger" else 0.0
-            pressure, own, opening, mass, delay = self._targets(ways[k], layer, cents[here], place)
+            bend, tubes, other, lost, helped = self._bend(s, ways[k], t[here])
+            pressure, own, opening, mass, delay = self._targets(ways[k], layer - lost, cents[here], place, bend, tubes[0])
             _, harmonic, drop = i.ways[ways[k]]
             _, held, was = i.ways[ways[k - 1]]
             rises = k > 0 and s.note.pitch > line[k - 1].note.pitch
@@ -386,12 +512,30 @@ class Player:
                 for row, value in zip(rows, (own, opening, mass)):
                     c[row, here] = value
                 c[kernel.MOUTH, here] = pressure
+            turning = bool(other.any())             # the harmonic changes along the curve: two lengths take turns
+            spare = np.clip(delay - tubes[0] + tubes[1], SHORTEST, LONGEST) if turning else delay
             # Valves: the new length goes where nothing is heard, then takes over.
             if before is None:
                 for row in (kernel.DELAY_A, kernel.DELAY_B):
                     c[row] = delay
                 c[kernel.PLACE_A] = c[kernel.PLACE_B] = place
                 route[:] = drop
+                if turning:
+                    c[kernel.DELAY_B, here] = spare
+                    fade[here] = other
+                    slot = int(other[-1] > 0.5)
+            elif turning:
+                x = _smooth((t[here] - t[first] - 1 / RATE) / (leap.tube if s.slurred else style.valve))
+                # What the curve starts with goes where nothing is heard. The length before goes on until it is not heard either.
+                early, late = (spare, delay) if other[0] > 0.5 else (delay, spare)
+                new = 1 - slot
+                c[kernel.DELAY_A + new, here], c[kernel.PLACE_A + new, here], route[new, here] = early, place, drop
+                free = here[x >= 1]
+                c[kernel.DELAY_A + slot, free], c[kernel.PLACE_A + slot, free], route[slot, free] = late[x >= 1], np.broadcast_to(place, len(here))[x >= 1], drop
+                started = other if other[0] > 0.5 else 1 - other            # share of the length of the start
+                share = np.where(x < 1, x, started)
+                fade[here] = share if new else 1 - share
+                slot = new if share[-1] > 0.5 else slot
             else:
                 slot = 1 - slot
                 c[kernel.DELAY_A + slot, here] = delay
@@ -403,14 +547,23 @@ class Player:
                     both = c[old, here] ** (1 - x) * delay ** x
                     c[old, here] = c[kernel.DELAY_A + slot, here] = both
                 fade[here] = x if slot else 1 - x
-                moved = i.pressed(before) ^ i.pressed(drop)
-                if moved or travel:
-                    lasts = glide if s.slurred else min(max(s.start - t[first], 0.0) + style.valve, 0.25)
-                    if moved:
-                        moves.append(Move(t[first] + style.valve, valves=len(moved)))
-                    if travel:
-                        moves.append(Move(t[first] + lasts, travel=travel, lasts=lasts))
+            moved = i.pressed(before) ^ i.pressed(drop) if before is not None else ()
+            if moved or travel:
+                lasts = glide if s.slurred else min(max(s.start - t[first], 0.0) + style.valve, 0.25)
+                if moved:
+                    moves.append(Move(t[first] + style.valve, valves=len(moved)))
+                if travel:
+                    moves.append(Move(t[first] + lasts, travel=travel, lasts=lasts))
             before = drop
+            if i.kind == "slide":
+                for part in ((t[here] >= s.start) & (t[here] < 0.5 * (s.start + s.stop)), (t[here] >= 0.5 * (s.start + s.stop)) & (t[here] < s.stop)):
+                    path = (tubes[0] + other * (tubes[1] - tubes[0]))[part]
+                    moving = np.flatnonzero(np.abs(np.diff(path)) > 1e-6)
+                    if len(moving):
+                        moves.append(Move(t[here][part][moving[-1]], travel=np.ptp(path) * C / (2 * FS), lasts=(moving[-1] - moving[0] + 1) / RATE))
+            if s.note.flutter:
+                fluttering = here[(t[here] >= s.start) & (t[here] < s.stop)]
+                tongue[fluttering] = self._flutter(np.random.default_rng((style.seed, k)), t[fluttering], s.note.flutter)
             # Tongue. A glissando has none, and its lips stay on their harmonic.
             on = here[:0] if slid[k] else here[t[here] >= s.start]
             help_ = np.clip(self.calibration.rise[ways[k], 2] / HELPED, 0.2, 1.0)       # high notes speak at once
@@ -422,7 +575,14 @@ class Player:
                     max(SLUR_BUZZ_TIME, PERIODS / i.frequency(s.note.pitch) if i.kind in LEAPS else 0.0)
             else:
                 buzz, lasts = help_ * a.buzz, BUZZ_TIME
-            c[kernel.LIP_OPENING, on] *= 1 + buzz * np.exp(-since / lasts) * np.sin(2 * np.pi * i.frequency(s.note.pitch, style.equal, ways[k]) * since)
+            f = i.frequency(s.note.pitch, style.equal, ways[k])
+            if s.note.approach or s.note.leave:             # the buzz follows the curve, and goes on while the harmonics change
+                there = t[here] >= s.start
+                turns = np.cumsum(f * 2 ** (bend[there] / 12)) / RATE
+                if not slid[k]:
+                    c[kernel.LIP_OPENING, on] *= 1 + np.maximum(buzz * np.exp(-since / lasts), helped[there]) * np.sin(2 * np.pi * turns)
+            else:
+                c[kernel.LIP_OPENING, on] *= 1 + buzz * np.exp(-since / lasts) * np.sin(2 * np.pi * f * since)
             if s.slurred:
                 ease, back = (style.slur_ease, EASE_BACK) if same and not eased else (leap.ease, leap.back)
                 gate[on] = 1 - ease * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / back)
@@ -432,7 +592,7 @@ class Player:
             if following is None or not following.slurred:
                 off = here[t[here] >= s.stop - a.release]
                 gate[off] *= 1 - _smooth((t[off] - s.stop + a.release) / a.release)
-        c[kernel.MOUTH] *= gate * gusts
+        c[kernel.MOUTH] *= gate * gusts * tongue
         c[kernel.FADE] = fade
         c[kernel.LIP_Q] = i.lips.quality
         c[kernel.BREATH] = i.breath_noise * style.breath_noise
