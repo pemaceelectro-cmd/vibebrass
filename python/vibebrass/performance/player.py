@@ -18,7 +18,10 @@ SHELF_DB, SHELF_HZ = 7.0, 2000.0        # of the brightness at its ends
 PUSH_TIME = 0.05                        # s
 # A note builds up from nothing, over many round trips in the tube. To help it, the lips lose less at first, and part from closed.
 FIRM, FIRM_TIME = 5.0, 0.12             # factor on their quality, s
-SLUR_FIRM_TIME = 0.04                   # s
+# A slur has no tongue: the player eases the breath by `slur_ease` within EASE_TIME and gives it back over EASE_BACK, so that the new note
+# grows into its place. Its lips buzz for a shorter time than after the tongue.
+EASE_TIME, EASE_BACK = 0.010, 0.040     # s
+SLUR_BUZZ_TIME = 0.04                   # s
 # The lips also buzz by themselves at the pitch of the note, as a player does without the instrument: their opening at rest moves by this share,
 # for a few periods, until the tube answers.
 BUZZ_TIME = 0.05                        # s
@@ -64,8 +67,9 @@ class Style:
     brightness: float = 0.0             # -1 dark, 1 brilliant: a shelf on what is heard, the instrument stays the same
     slur: float = 0.020                 # s, for the lips to change note
     slur_buzz: float = 4.0              # of the lips on the new note, when the harmonic changes
-    slur_firm: float = 3.0              # factor on their quality then
+    slur_ease: float = 0.2              # the breath gives way by this share between two slurred notes
     valve: float = 0.012                # s, for a valve to move
+    glide: float = 0.030                # s, for the tube to change length under a slur that stays on its harmonic
     breath_noise: float = 1.0           # factor on that of the instrument
     valve_noise_db: float = 0.0         # added to that of the instrument
     seed: int = 1
@@ -220,7 +224,7 @@ class Player:
                 slot = 1 - slot
                 c[kernel.DELAY_A + slot, here] = delay
                 route[slot, here] = drop
-                x = _smooth((t[here] - t[first] - 1 / RATE) / style.valve)
+                x = _smooth((t[here] - t[first] - 1 / RATE) / (style.glide if s.slurred and same else style.valve))
                 if s.slurred and same:          # the lips hold the harmonic: the length glides, since two lengths at once would stop it
                     old = kernel.DELAY_A + 1 - slot
                     both = c[old, here] ** (1 - x) * delay ** x
@@ -235,11 +239,9 @@ class Player:
             help_ = np.clip(self.calibration.rise[s.note.pitch - i.lowest, 2] / HELPED, 0.2, 1.0)       # high notes speak at once
             since = t[on] - s.start
             buzz = help_ * (a.buzz if not s.slurred else 0.0 if same else style.slur_buzz)
-            c[kernel.LIP_OPENING, on] *= 1 + buzz * np.exp(-since / BUZZ_TIME) * np.sin(2 * np.pi * i.frequency(s.note.pitch, style.equal) * since)
+            c[kernel.LIP_OPENING, on] *= 1 + buzz * np.exp(-since / (SLUR_BUZZ_TIME if s.slurred else BUZZ_TIME)) * np.sin(2 * np.pi * i.frequency(s.note.pitch, style.equal) * since)
             if s.slurred:
-                gate[on] = 1.0
-                if not same:
-                    quality[on] = i.lips.quality * style.slur_firm ** np.exp(-since / SLUR_FIRM_TIME)
+                gate[on] = 1 - style.slur_ease * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / EASE_BACK)
             else:
                 gate[on] = _smooth(since / a.attack) * (1 + help_ * a.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME))
                 quality[on] = i.lips.quality * FIRM ** (help_ * np.exp(-since / FIRM_TIME))

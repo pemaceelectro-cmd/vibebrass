@@ -95,6 +95,18 @@ def test_slurs_keep_the_sound_going():
     assert max(holes) < 0.03 and np.percentile(holes, 90) < 0.01
 
 
+def test_slurs_start_softly():
+    """A slurred note grows into its place: nothing at its start much louder than the louder of the two notes."""
+    def one(item):
+        a, b, layer = item
+        x = play(Note(0, 0.4, a, layer, "legato"), Note(0.4, 0.5, b, layer))
+        level = np.sqrt(np.convolve(x * x, np.ones(960) / 960, "same"))
+        return 20 * np.log10(level[int(0.41 * FS):int(0.65 * FS)].max() / max(level[int(0.33 * FS)], level[int(0.8 * FS)]))
+    some = [(a, b, layer) for a in TRUMPET.notes for b in TRUMPET.notes if 0 < abs(a - b) <= 12 for layer in (1, 3)][::7]
+    bumps = run(one, some)
+    assert max(bumps) < 4.5 and np.percentile(bumps, 90) < 2
+
+
 def test_natural_intonation_and_fingering():
     assert [TRUMPET.fingering(p) for p in (52, 58, 65, 74, 82, 84)] == [(2, 6), (2, 0), (3, 0), (5, 0), (8, 0), (9, 0)]
     assert VALVES[TRUMPET.fingering(60)[1]] == (1, 3)

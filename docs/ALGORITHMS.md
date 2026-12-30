@@ -55,8 +55,9 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
   and get a push of breath. Time to 80 % of the level, mf: 60 ms at most (E3), 52 ms on C4, 25 ms on B flat 4, 12 ms on C6. The start is up to 5 dB louder than the held note.
 - **Short notes** last at least the time that they need to speak, or their written length.
 - **Slurs.** When the harmonic changes, the lips buzz on the new note and the valves fade from one length to the other. When it does not, the length glides instead: two lengths
-  heard at once can cancel the harmonic that the lips hold. All 1272 slurs of up to an octave, at p and f, reach the right note. The level dips by 2 dB in the middle one,
-  and stays more than 6 dB down for 19 ms in the worst. Some new notes start louder than they go on: 3 dB for one slur in ten, 7 dB in the worst.
+  heard at once can cancel the harmonic that the lips hold. All 1272 slurs of up to an octave, at p and f, reach the right note. The breath eases by a fifth at the change (`slur_ease`) and comes back over 40 ms, so that the new note
+  grows into its place instead of sounding tongued. The level dips by 3.5 dB in the middle slur, and stays more than 6 dB down for 24 ms in the worst. One new note in ten
+  starts more than 1.5 dB louder than it goes on, 4.5 dB in the worst.
 - **Vibrato.** On the wheel, zero by default, or automatic on notes longer than half a second.
 - **Noises.** Breath (turbulence that follows the flow) and valves (a small synthetic knock, 48 dB at 1 m), both adjustable.
 - **Brightness.** A shelf of ±7 dB above 2 kHz on what is heard. The deeper settings, lip frequency and brassiness, are in the preset and ask for a new calibration.
