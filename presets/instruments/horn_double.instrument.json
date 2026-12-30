@@ -64,6 +64,16 @@
       "hand_length_m": 0.12,
       "hand_open_radius_m": 0.0376,
       "hand_stopped_radius_m": 0.007
+    },
+    "mutes": {
+      "straight": {
+        "level_db": -9.5,
+        "level_slope_db": 0.5,
+        "length_m": 0.24,
+        "inner_radius_m": 0.018,
+        "outer_radius_m": 0.09,
+        "gap_m": 0.0035
+      }
     }
   }
 }

@@ -10,6 +10,7 @@ from .. import __version__
 from ..calibration.notes import Calibration
 from ..dsp import brass_kernel as kernel
 from ..dsp.air_column import FS, AirColumn
+from ..model.mutes import NAMES as MUTE_NAMES
 from ..presets import instruments
 from ..presets.library import check_envelope, text_of
 from . import container
@@ -26,8 +27,10 @@ def entries(doc, instrument, calibration):
     rows = range(len(instrument.ways))
     out["notes/fingering"] = np.array([way[1:] for way in instrument.ways])
     out["notes/frequency"] = np.array([[instrument.frequency(instrument.ways[r][0], e, r) for e in (0.0, 1.0)] for r in rows])
-    if instrument.kind != "valved":
-        out["notes/note"] = np.array([way[0] for way in instrument.ways])
+    out["notes/note"] = np.array([way[0] for way in instrument.ways])
+    places = [instrument.bare(r)[1] for r in rows]
+    out["notes/mute"] = np.array([MUTE_NAMES.index(name) + 1 if name else 0 for name, _ in (instrument.fittings[k] for k in places)])
+    out["notes/opening"] = np.array([instrument.fittings[k][1] for k in places])
     if instrument.kind == "horn":
         out["notes/stopped"] = np.array([instrument.stopped(way[2]) for way in instrument.ways]).astype(int)
     if instrument.kind == "slide":
@@ -39,6 +42,12 @@ def entries(doc, instrument, calibration):
 
 def write(path, doc, instrument, calibration):
     return container.write(path, entries(doc, instrument, calibration))
+
+
+def calibration(path):
+    """The tables of a file, even if it was made for another version of the engine."""
+    e = container.read(path)
+    return Calibration(**{n: e[f"notes/{n}"].copy() for n in TABLES})
 
 
 def read(path):

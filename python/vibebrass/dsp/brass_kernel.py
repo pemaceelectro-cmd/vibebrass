@@ -10,7 +10,8 @@
 - Tube, outward: crests travel faster than troughs, which is what makes a loud brass sound "brassy".
 - Tube, homeward: delay of the rest of the way, with the valves. A valve that moves fades from one length to another.
   A and B take turns: the length that is not heard is the one that changes.
-- Bell, and losses of the whole way: finite impulse responses, one per combination of valves.
+- Bell, and losses of the whole way: finite impulse responses, one per combination of valves and per mute. A plunger that moves goes from one
+  of its places to the next.
 
 All state is explicit and samples are computed in the same order whatever the block. Controls are given every HOP samples and
 drawn as straight lines in between.
@@ -24,11 +25,12 @@ HOP = 16                    # samples between two values of the controls
 SEGMENTS = 4                # of the outward tube: the speed is corrected once in each
 LINE = 4096                 # samples, power of two
 # Rows of the controls. DELAY_A and DELAY_B: homeward delay in samples; FADE goes from A (0) to B (1).
-MOUTH, LIP_FREQUENCY, LIP_OPENING, LIP_MASS, LIP_Q, DELAY_A, DELAY_B, FADE, BREATH = range(9)
-CONTROLS = 9
+# PLACE_A and PLACE_B: of a plunger, from 0 (closed, the bells that the route names) to the last of the places that are computed.
+MOUTH, LIP_FREQUENCY, LIP_OPENING, LIP_MASS, LIP_Q, DELAY_A, DELAY_B, FADE, BREATH, PLACE_A, PLACE_B = range(11)
+CONTROLS = 11
 # Physical constants of an instrument.
-COMPLIANCE, INERTANCE, FIRST_IMPEDANCE, LIP_WIDTH, STEEPENING, SEGMENT_DELAY, DENSITY, THROAT_AREA = range(8)
-CONSTANTS = 8
+COMPLIANCE, INERTANCE, FIRST_IMPEDANCE, LIP_WIDTH, STEEPENING, SEGMENT_DELAY, DENSITY, THROAT_AREA, ROUTES = range(9)
+CONSTANTS = 9               # ROUTES: from a bell to the same with the next place of the plunger
 Y, V, FLOW, NOISE = range(4)
 
 
@@ -49,13 +51,20 @@ def _read(line, pos, delay):
 
 
 @njit(cache=True, fastmath=True, nogil=True)
-def process(out, mouthpiece, start, count, controls, route, constants, scatter, bells, horn, states, fs, pos, lips, waves, lines, home, history):
+def _filtered(filters, k, past, reach):
+    """What comes out of one filter; the rest of its row is empty."""
+    return np.dot(filters[k, :reach], past[:reach])
+
+
+@njit(cache=True, fastmath=True, nogil=True)
+def process(out, mouthpiece, start, count, controls, route, constants, scatter, bells, horn, states, reach, fs, pos, lips, waves, lines, home, history):
     """Fill out[:count], the pressure at 1 m, and mouthpiece[:count], the pressure in the cup, in Pa.
 
     controls [control, 1 + samples / HOP] and route [2, samples / HOP], the bells before and after a valve moves, are read from sample `start` on.
     scatter [cell]: reflection between a cell and the next, the last one to the tube. bells [valves, tap], horn [state, tap],
-    states [valves]: what is heard may change with the bell too, when a hand stops it."""
-    dt = 1 / fs
+    states [valves]: what is heard may change with the bell too, when a hand stops it or with a mute. reach [state, 2]: taps in use, of the bells
+    and of the horn."""
+    dt, apart_by = 1 / fs, int(constants[ROUTES])
     c_cup, inertance, z1 = constants[COMPLIANCE], constants[INERTANCE], constants[FIRST_IMPEDANCE]
     width, steep, segment, rho = constants[LIP_WIDTH], constants[STEEPENING], constants[SEGMENT_DELAY], constants[DENSITY]
     noise_gain = 0.5 * rho / constants[THROAT_AREA] ** 2
@@ -124,17 +133,26 @@ def process(out, mouthpiece, start, count, controls, route, constants, scatter, 
         h = taps - 1 - n % taps
         history[h] = history[h + taps] = z
         past = history[h:h + taps]
-        a, b = route[0, k], route[1, k]
-        if a == b or fade <= 0 or fade >= 1:
-            home[w] = np.dot(bells[b if fade >= 1 else a], past)
-        else:
-            home[w] = (1 - fade) * np.dot(bells[a], past) + fade * np.dot(bells[b], past)
-        heard = past[:horn.shape[1]]
-        sa, sb = states[a], states[b]
-        if sa == sb or fade <= 0 or fade >= 1:
-            out[i] = np.dot(horn[sb if fade >= 1 else sa], heard)
-        else:
-            out[i] = (1 - fade) * np.dot(horn[sa], heard) + fade * np.dot(horn[sb], heard)
+        home[w] = out[i] = 0.0
+        alike = route[0, k] == route[1, k] and now[PLACE_A] == now[PLACE_B]
+        for slot in range(2):
+            share = fade if slot else 1 - fade
+            if alike:
+                share = 1.0 - slot
+            if share <= 0:
+                continue
+            place = int(now[PLACE_A + slot] + 1e-9)
+            between = max(now[PLACE_A + slot] - place, 0.0)
+            one = min(route[slot, k] + place * apart_by, len(states) - 1)
+            state = states[one]
+            returned, sent = _filtered(bells, one, past, reach[state, 0]), _filtered(horn, state, past, reach[state, 1])
+            if between > 1e-9 and one + apart_by < len(states):         # only with a plunger
+                one += apart_by
+                state = states[one]
+                returned += between * (_filtered(bells, one, past, reach[state, 0]) - returned)
+                sent += between * (_filtered(horn, state, past, reach[state, 1]) - sent)
+            home[w] += share * returned
+            out[i] += share * sent
         pos[0] = n + 1
         for j in range(CONTROLS):
             now[j] += step[j]

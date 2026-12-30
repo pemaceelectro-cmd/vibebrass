@@ -23,7 +23,7 @@ A reader refuses a version that it does not know, and a file that is cut or dama
 ## Entries
 
 SI units. "Valves": index 0 to 6, the semitones that the valves add; with a slide, 5 places of the slide for each combination
-of thumb valves; on a horn, 7 for the B flat side, 7 for the F side, and these 7 again with the bell stopped; on a tuba, 0 to 8. "Note": the notes from the lowest; with a slide, rows for the other ways to play them follow; on a horn, those of the stopped notes. "Layer": pp, p, mf, f, ff.
+of thumb valves; on a horn, 7 for the B flat side, 7 for the F side, and these 7 again with the bell stopped; on a tuba, 0 to 8. The whole series comes again for each mute, and for each of the 5 places of the plunger, in the order straight, cup, harmon, plunger. "Note": the notes from the lowest; with a slide, rows for the other ways to play them follow; on a horn, those of the stopped notes. All these rows, but the stopped ones, come again for each mute in the same way. "Layer": pp, p, mf, f, ff.
 
 | Name | Meaning |
 |---|---|
@@ -31,14 +31,16 @@ of thumb valves; on a horn, 7 for the B flat side, 7 for the F side, and these 7
 | `preset` | JSON of the preset, from which the instrument is made again |
 | `fs`, `hop`, `segments` | Rate of the engine, samples between two controls, parts of the outward tube |
 | `lowest`, `highest` | MIDI notes |
-| `air/constants` [8] | Cup compliance, throat inertance, impedance of the first cell, two places left to the player (lip width, steepening), delay of a segment in samples, density, area of the throat |
+| `air/constants` [9] | Cup compliance, throat inertance, impedance of the first cell, two places left to the player (lip width, steepening), delay of a segment in samples, density, area of the throat, number of "valves" from one place of the plunger to the next |
 | `air/scatter` [cell] | Reflection between a cell of the mouthpipe and the next |
-| `air/bells` [valves, tap], `air/horn` [state, tap], `air/states` [valves] | What comes back from the bell, with the losses of the whole way; pressure at 1 m on the axis, for a bell as it is and, on a horn, stopped; which of them goes with the valves |
+| `air/bells` [valves, tap], `air/horn` [state, tap], `air/states` [valves] | What comes back from the bell, with the losses of the whole way; pressure at 1 m on the axis, for a bell as it is, on a horn stopped, and with each mute; which of them goes with the valves |
+| `air/reach` [state, 2] | Taps in use of `air/bells` and `air/horn`: the rest of the row is zero |
 | `air/delays` [valves] | Homeward delay, samples |
 | `air/length` | m, way on which the wave gets steeper |
 | `notes/pressure`, `notes/trim` [note, layer] | Pa in the mouth; cents, positive for a shorter tube |
 | `notes/lift` [note] | Added to the frequency of the lips, as a share of the note |
-| `notes/error_cents`, `error_db`, `centroid`, `rise` [note, layer] | What the calibration measured; `rise` in s also sets the help given to the attack |
-| `notes/note` [note], `notes/slide` [note], `notes/beyond` [note], `air/valves` [valves, 2] | Only with a slide. MIDI note of the row; m of tube given by the slide; what of it the delay of its "valves" does not hold; which thumb valves are down. A row whose pressure is 0 does not speak |
-| `notes/note` [note], `notes/stopped` [note] | Only on a horn. MIDI note of the row; 1 if the hand stops it. A tuba has the first one only |
+| `notes/error_cents`, `error_db`, `centroid`, `rise` [note, layer] | What the calibration measured, and for `error_db` with a plunger what it takes from the level; `rise` in s also sets the help given to the attack |
+| `notes/note` [note], `notes/mute` [note], `notes/opening` [note] | MIDI note of the row; 0 without a mute, 1 straight, 2 cup, 3 harmon, 4 plunger; opening of the plunger, 0 to 1. A row whose pressure is 0 does not speak |
+| `notes/slide` [note], `notes/beyond` [note], `air/valves` [valves, 2] | Only with a slide: m of tube given by the slide; what of it the delay of its "valves" does not hold; which thumb valves are down |
+| `notes/stopped` [note] | Only on a horn: 1 if the hand stops the note |
 | `notes/fingering` [note, 2], `notes/frequency` [note, 2] | Harmonic and valves; Hz, natural and equal temperament |

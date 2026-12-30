@@ -54,6 +54,48 @@
       "first_valve": 5.0,
       "second_valve": 4.0,
       "slide_noise_db": 34.0
+    },
+    "mutes": {
+      "straight": {
+        "level_db": -9.0,
+        "level_slope_db": 0.5,
+        "length_m": 0.2355121951219512,
+        "inner_radius_m": 0.018644715447154472,
+        "outer_radius_m": 0.09813008130081302,
+        "gap_m": 0.004
+      },
+      "cup": {
+        "level_db": -9.0,
+        "level_slope_db": 1.5,
+        "length_m": 0.2355121951219512,
+        "inner_radius_m": 0.020607317073170733,
+        "outer_radius_m": 0.0883170731707317,
+        "gap_m": 0.003,
+        "cup_radius_m": 0.09813008130081302,
+        "cup_volume_m3": 0.0009071470842784574,
+        "rim_m": 0.019626016260162603,
+        "cup_gap_m": 0.009813008130081301
+      },
+      "harmon": {
+        "level_db": -24.5,
+        "level_slope_db": -4.0,
+        "length_m": 0.25513821138211384,
+        "depth_m": 0.1530829268292683,
+        "inner_radius_m": 0.021981138211382114,
+        "chamber_radius_m": 0.08242926829268293,
+        "hole_radius_m": 0.0105,
+        "hole_length_m": 0.09420487804878049
+      },
+      "plunger": {
+        "level_db": 0.0,
+        "level_slope_db": 0.0,
+        "cup_radius_m": 0.12953170731707317,
+        "cup_volume_m3": 0.0009071470842784574,
+        "rim_m": 0.019626016260162603,
+        "closed_gap_m": 0.00785040650406504,
+        "open_gap_m": 0.1766341463414634,
+        "absorption": 0.3
+      }
     }
   }
 }

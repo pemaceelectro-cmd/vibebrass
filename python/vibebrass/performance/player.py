@@ -1,7 +1,7 @@
 """From notes to the controls of the audio loop: breath, tongue, valves, slide, slurs, vibrato, and what keeps a player human."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.signal import lfilter
@@ -29,6 +29,7 @@ PERIODS = 6                             # of a low note on a slide instrument: t
 BUZZ_TIME = 0.05                        # s
 FAST = 2.0                              # m/s, of a slide that makes its whole noise
 TOUCH = 0.001                           # s: notes closer than this touch
+HAND_TIME = 0.06                        # s, for the hand to move a plunger from one note to the next
 HELPED = 0.1                            # s: a note that takes this long to rise by itself gets the whole help
 
 
@@ -56,6 +57,9 @@ HORN_LEAPS = {"step up": Leap(1.5, 0.2, 0.020, 0.020), "step down": Leap(2.1, 0.
               "glide": Leap(0.0, 0.6, 0.060, 0.030), "glide down": Leap(1.8, 0.75, 0.025, 0.020),
               # From a stopped note, which takes far more breath than an open one.
               "stopped up": Leap(1.7, 0.8, 0.030, 0.010), "stopped down": Leap(3.0, 0.8, 0.030, 0.010), "opened": Leap(1.0, 0.9, 0.050, 0.010)}
+# With a mute, which softens the notes more than the pulses of a tube that changes: everything moves more slowly, with less breath.
+MUTED_HORN_LEAPS = HORN_LEAPS | {name: replace(HORN_LEAPS[name], tube=0.060, lips=0.030, ease=0.8, rise=0.020) for name in ("step up", "step down", "up", "down", "glide down")} | \
+    {"glide": Leap(0.0, 0.65, 0.075, 0.030, back=0.060)}
 # Of a tuba, whose notes last few periods in a slur: the buzz grows and the breath comes back more slowly. Clicks were avoided first: a small hole is part of
 # the slur. On the same harmonic nothing buzzes: a tube that gets shorter fades, one that gets longer glides.
 TUBA_LEAPS = {"step up": Leap(5.0, 0.6, 0.040, 0.030, 0.015, 0.060, 0.1), "step down": Leap(3.0, 0.6, 0.020, 0.020, 0.010, 0.060, 0.1),
@@ -94,6 +98,8 @@ class Note:
     layer: float = 2.0                  # 0 is pp, 1 p, 2 mf, 3 f, 4 ff
     articulation: str = "normal"
     stopped: bool = False               # by the hand in the bell: only on a horn
+    mute: str = ""                      # straight, cup, harmon or plunger, among those of the instrument. The time to put it in is up to the caller
+    opening: float | tuple = 0.0        # of the plunger: 0 closed (+), 1 open (o). Several are spread over the note: (0, 1) is a "wah"
 
 
 @dataclass(frozen=True)
@@ -164,7 +170,8 @@ def segments(notes, least=lambda note: 0.0):
         # The tongue is used after a silence, and between notes that only touch unless they are marked legato.
         before = began >= 0
         overlap = before and (k < began or held[began][1] > held[k][0] + 1e-6)
-        out.append(Segment(a, b, held[k][2], before and (overlap or marked_slurred(held[began][2]))))
+        same_mute = before and held[began][2].mute == held[k][2].mute
+        out.append(Segment(a, b, held[k][2], same_mute and (overlap or marked_slurred(held[began][2]))))
         began = k
     return out
 
@@ -208,9 +215,13 @@ class Player:
         self.instrument, self.calibration, self.style = instrument, calibration, style
 
     def _row(self, note):
-        """Of `instrument.ways`, the usual one of a note; OutOfRange if the instrument does not have it."""
-        self.instrument.fingering(note.pitch)
-        return self.instrument.stopped_row(note.pitch) if note.stopped else note.pitch - self.instrument.lowest
+        """Of `instrument.ways`, the usual one of a note; OutOfRange if the instrument does not have it. With a plunger: that of the closed one."""
+        i = self.instrument
+        i.fingering(note.pitch)
+        row = i.muted_row(i.stopped_row(note.pitch) if note.stopped else note.pitch - i.lowest, note.mute)
+        if not self.calibration.pressure[row].min() > 0:
+            raise OutOfRange(f"{i.name}: note {note.pitch} does not speak with the {note.mute} mute")
+        return row
 
     def _ways(self, line):
         """(row of `instrument.ways` of each segment, whether each is reached by a glissando).
@@ -222,13 +233,16 @@ class Player:
         others = {}
         for row, (note, harmonic, route) in enumerate(i.ways):
             if self.calibration.pressure[row].min() > 0:
-                others.setdefault(note, {})[harmonic, frozenset(i.pressed(route))] = row
+                others.setdefault((note, i.fitting(route)), {})[harmonic, frozenset(i.pressed(route))] = row
+        def choices(k):
+            return others[line[k].note.pitch, i.fitting(i.ways[rows[k]][2])]
+
         begin = 0
         while begin < len(line):
             # As many notes as one way can join.
-            shared, end = others[line[begin].note.pitch], begin + 1
+            shared, end = choices(begin), begin + 1
             while i.kind == "slide" and end < len(line) and line[end].slurred and line[end - 1].note.articulation == "glissando":
-                both = {way: row for way, row in shared.items() if way in others[line[end].note.pitch]}
+                both = {way: row for way, row in shared.items() if way in choices(end)}
                 if not both:
                     break
                 shared, end = both, end + 1
@@ -237,7 +251,7 @@ class Player:
                 usual = [(harmonic, frozenset(i.pressed(route))) for _, harmonic, route in usual]
                 way = min(shared, key=lambda w: (-usual.count(w), shared[w]))
                 for k in range(begin, end):
-                    rows[k], slid[k] = others[line[k].note.pitch][way], k > begin
+                    rows[k], slid[k] = choices(k)[way], k > begin
             begin = end
         return rows, slid
 
@@ -250,9 +264,16 @@ class Player:
     def _table(self, table, row, layer):
         return np.interp(layer, range(TOP + 1), table[row])
 
-    def _targets(self, row, layer, cents):
-        """Rows of the kernel for a way of playing a note, along time."""
+    def _targets(self, row, layer, cents, place=0.0):
+        """Rows of the kernel for a way of playing a note, along time. place: of the plunger, from that of the way to the last one."""
         i, c = self.instrument, self.calibration
+        if np.any(place):
+            size, last = len(i.routes) // len(i.fittings), int(np.max(np.ceil(place)))
+            rows = [i.muted_row(i.bare(row)[0], "plunger", opening) for opening in i.mutes["plunger"].openings[:last + 1]]
+            assert i.ways[rows[-1]][2] - i.ways[row][2] == last * size
+            every = [self._targets(r, layer, cents) for r in rows]
+            share = [np.clip(1 - np.abs(place - k), 0, 1) for k in range(last + 1)]
+            return tuple(sum(w * np.asarray(one[k]) for w, one in zip(share, every)) for k in range(len(every[0])))
         pitch = i.ways[row][0]
         up = np.clip(layer, 0, TOP)
         pressure = np.exp(self._table(np.log(c.pressure[row:row + 1]), 0, up)) * np.clip(1 + layer, 0, 1)    # below pp, down to nothing
@@ -276,11 +297,28 @@ class Player:
                 refused.append(note)
         return segments(played, lambda note: 0.05 + self.instrument.unaided * self.calibration.rise[self._row(note), 2]), refused       # time to speak
 
-    def controls(self, notes, breath=None, wheel=None, tail=0.5):
+    def _hand(self, line, t, hand=None):
+        """Place of the plunger along time, from 0 (closed) to the last one that is computed. hand: (times, openings), instead of those of the notes."""
+        if not any(s.note.mute == "plunger" for s in line):
+            return np.zeros(len(t))
+        if hand is None:
+            hand = [], []
+            for s in line:
+                if s.note.mute == "plunger":
+                    openings = np.atleast_1d(np.asarray(s.note.opening, float))
+                    edge = min(HAND_TIME, s.stop - s.start) / 2 if len(openings) == 1 else 0.0      # it moves between two notes, or all along one
+                    hand[0].extend(np.linspace(s.start + edge, max(s.stop - edge, s.start + edge), max(len(openings), 2)))
+                    hand[1].extend(np.resize(openings, max(len(openings), 2)))
+        opening = np.interp(t, *hand)
+        n = int(HAND_TIME / 2 * RATE)
+        opening = np.convolve(np.pad(opening, (n // 2, n - 1 - n // 2), "edge"), np.ones(n) / n, "valid")        # no corners
+        return np.clip(opening, 0, 1) * (len(self.instrument.mutes["plunger"].openings) - 1)
+
+    def controls(self, notes, breath=None, wheel=None, tail=0.5, hand=None):
         """(controls, route, refused notes, [Move]).
 
         breath: (times, layers) of the breath controller, which replaces the dynamics of the notes; it never starts a note.
-        wheel: (times, 0 to 1), depth of the vibrato."""
+        wheel: (times, 0 to 1), depth of the vibrato. hand: (times, 0 closed to 1 open), of a plunger, which replaces the openings of the notes."""
         i, style, rng = self.instrument, self.style, np.random.default_rng(self.style.seed)
         line, refused = self._line(notes)
         ways, slid = self._ways(line)
@@ -302,7 +340,7 @@ class Player:
         cents = waver + style.vibrato_cents * wave
         gusts = gusts * 10 ** (style.vibrato_cents * wave / 20 * 0.02)     # a fifth of a dB of breath or so per 10 cents
         moves, slot, fade, before = [], 0, np.zeros(n), None
-        gate = np.zeros(n)
+        gate, plunger = np.zeros(n), self._hand(line, t, hand)
         rows = (kernel.LIP_FREQUENCY, kernel.LIP_OPENING, kernel.LIP_MASS)
         for k, s in enumerate(line):
             a = ARTICULATIONS[s.note.articulation]
@@ -314,7 +352,8 @@ class Player:
             first = 0 if k == 0 else int(begin * RATE)
             here = np.arange(first, n)
             layer = np.interp(t[here], *breath) if breath is not None else np.full(len(here), float(np.clip(s.note.layer + a.layers, -1, TOP)))
-            pressure, own, opening, mass, delay = self._targets(ways[k], layer, cents[here])
+            place = plunger[here] if s.note.mute == "plunger" else 0.0
+            pressure, own, opening, mass, delay = self._targets(ways[k], layer, cents[here], place)
             _, harmonic, drop = i.ways[ways[k]]
             _, held, was = i.ways[ways[k - 1]]
             rises = k > 0 and s.note.pitch > line[k - 1].note.pitch
@@ -322,14 +361,15 @@ class Player:
             same = k > 0 and harmonic == held and i.stopped(drop) == i.stopped(was) and (
                 i.kind == "valved" or i.pressed(drop) == i.pressed(was) or not rises or i.kind == "horn" and harmonic > 2)
             leap, gliding = Leap(style.slur_buzz, style.leap_ease, style.valve, style.slur), False
-            if k and i.kind in LEAPS:
+            leaps = MUTED_HORN_LEAPS if i.kind == "horn" and s.note.mute else LEAPS.get(i.kind, {})
+            if leaps and k:
                 near = "step " if abs(s.note.pitch - line[k - 1].note.pitch) <= STEP else ""
-                leap = LEAPS[i.kind]["valve" if harmonic == held else near + ("up" if harmonic > held else "down")]
-                if leap is HORN_LEAPS["step down"] and harmonic > 3:
-                    leap, gliding = HORN_LEAPS["glide down"], True
+                leap = leaps["valve" if harmonic == held else near + ("up" if harmonic > held else "down")]
+                if i.kind == "horn" and leap is leaps["step down"] and harmonic > 3:
+                    leap, gliding = leaps["glide down"], True
             eased = same and rises and i.kind == "horn"
             if eased:
-                leap = HORN_LEAPS["glide"]
+                leap = leaps["glide"]
             if k and i.kind == "tuba" and same:                 # valves that lengthen the tube: a slow glide, without the buzz
                 eased, leap = True, TUBA_LEAPS["glide"]
             if k and i.kind == "horn" and i.stopped(was) and not same:
@@ -350,10 +390,12 @@ class Player:
             if before is None:
                 for row in (kernel.DELAY_A, kernel.DELAY_B):
                     c[row] = delay
+                c[kernel.PLACE_A] = c[kernel.PLACE_B] = place
                 route[:] = drop
             else:
                 slot = 1 - slot
                 c[kernel.DELAY_A + slot, here] = delay
+                c[kernel.PLACE_A + slot, here] = place
                 route[slot, here] = drop
                 x = _smooth((t[here] - t[first] - 1 / RATE) / (glide if s.slurred and same else leap.tube if s.slurred else style.valve))
                 if s.slurred and (same or gliding):         # the lips hold the harmonic: the length glides, since two lengths at once would stop it
@@ -399,9 +441,9 @@ class Player:
             c[kernel.DELAY_A] = c[kernel.DELAY_B] = i.air.delays[0]
         return c, route, refused, moves
 
-    def render(self, notes, breath=None, wheel=None, tail=0.5):
+    def render(self, notes, breath=None, wheel=None, tail=0.5, hand=None):
         """(pressure at 1 m on the axis, Pa, at FS; refused notes)."""
-        c, route, refused, moves = self.controls(notes, breath, wheel, tail)
+        c, route, refused, moves = self.controls(notes, breath, wheel, tail, hand)
         voice = Voice(self.instrument.air, self.instrument.lips.width, self.instrument.brassiness, self.style.seed)
         out = voice.render(c, route)[0]
         if self.style.brightness:

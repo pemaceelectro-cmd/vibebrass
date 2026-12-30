@@ -48,6 +48,16 @@
       "brassiness": 1.0,
       "breath_noise": 0.02,
       "valve_noise_db": 48.0
+    },
+    "mutes": {
+      "straight": {
+        "level_db": -8.5,
+        "level_slope_db": 1.0,
+        "length_m": 0.39999999999999997,
+        "inner_radius_m": 0.03166666666666666,
+        "outer_radius_m": 0.16666666666666666,
+        "gap_m": 0.009999999999999998
+      }
     }
   }
 }

@@ -3,12 +3,15 @@
 The lips follow one rule for all notes (model/instrument.py). They sound above the resonance of the tube, more or less from one note to
 another: `trim`, in cents, is what the player does about it, with the embouchure and the tuning slide. Each trial plays the note
 from silence, and must also come from the harmonic below, so a setting that is kept is one that speaks.
+
+With a mute the search starts from the setting of the open note. A plunger moves during a note, which the breath does not follow: it keeps the
+pressure of the open note, and only the pitch is sought.
 """
 from __future__ import annotations
 
 import os
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 import numpy as np
 
@@ -24,7 +27,14 @@ TRIALS = 14
 PITCH_CENTS, LEVEL_DB = 1.0, 0.3        # good enough
 SLUR_CENTS = 10.0
 LIFTS = (0.0, 0.02, 0.04, 0.06, -0.02, 0.08, 0.10, 0.03, 0.05)     # tried in turn
+MUTED_LIFTS = (0.0, 0.02, 0.01, 0.03, 0.04, 0.06, -0.01, -0.02, 0.05, 0.08, 0.10)      # after that of the open note
 WORST_CENTS, WORST_DB, LARGEST_TRIM, LARGEST_STEP = 3.0, 1.0, 120.0, 60.0     # a note beyond these is on another harmonic, or does not hold
+
+
+CHOKED_DB = -11.0                       # a closed plunger takes less than this away from the level
+MUTED_TRIM = -45.0                      # cents, against the open note: where the search starts
+SHORTER_TRIM = 60.0                     # cents: a muted note that needs its tube so much shorter than the open one is on another harmonic
+LARGEST_MUTED_TRIM = 170.0              # a mute raises the resonances, and the player pulls the tuning slide
 
 
 class CalibrationError(RuntimeError):
@@ -37,7 +47,7 @@ class Calibration:
     pressure: np.ndarray                # Pa in the mouth
     trim: np.ndarray                    # cents, positive: shorter tube
     error_cents: np.ndarray
-    error_db: np.ndarray
+    error_db: np.ndarray                # with a plunger, what it changes to the level
     centroid: np.ndarray                # Hz
     rise: np.ndarray                    # s
     lift: np.ndarray                    # [row], added to the share of the lips
@@ -71,8 +81,8 @@ def play(instrument, row, layer, pressure, trim, seconds=None, **kw):
     return voice.render(*held_controls(instrument, row, layer, pressure, trim, seconds or instrument.settling, **kw))
 
 
-def _search(instrument, row, layer, pressure, trim, equal=0.0, lift=0.0):
-    """Best setting found: (pressure, trim, cents, dB, centroid, rise)."""
+def _search(instrument, row, layer, pressure, trim, equal=0.0, lift=0.0, same_breath=False):
+    """Best setting found: (pressure, trim, cents, dB, centroid, rise). same_breath: the pressure is given."""
     f, wanted = _frequency(instrument, row, equal), instrument.level_db(instrument.ways[row][0], layer, row)
     best, slope = None, 20.0            # dB per decade of pressure
     past = None
@@ -82,18 +92,22 @@ def _search(instrument, row, layer, pressure, trim, equal=0.0, lift=0.0):
         found, steady = measure.pitch(cup[end], FS, f)
         off, db = measure.cents(max(found, 1.0), f), measure.level_db(out[end]) - wanted
         if steady < 0.8 or abs(off) > 250 or db < -25:
-            pressure, trim, past = pressure * 1.25, trim * 0.7 - 5, None      # no sound, or another harmonic
+            pressure, trim, past = pressure * (1.0 if same_breath else 1.25), trim * 0.7 - 5, None      # no sound, or another harmonic
             continue
-        score = abs(off) / PITCH_CENTS + abs(db) / LEVEL_DB
+        if same_breath and db < CHOKED_DB:
+            pressure, past = pressure * 1.12, None      # the note hardly speaks: it does need more breath
+            continue
+        score = abs(off) / PITCH_CENTS + abs(db) / LEVEL_DB * (not same_breath)
         if best is None or score < best[0]:
             best = score, pressure, trim, off, db, measure.centroid(out[end], FS), measure.rise_time(out, FS)
-        if abs(off) < PITCH_CENTS and abs(db) < LEVEL_DB:
+        if abs(off) < PITCH_CENTS and (same_breath or abs(db) < LEVEL_DB):
             break
         here = np.log10(pressure)
         if past and abs(here - past[0]) > 1e-3:
             slope = np.clip((db - past[1]) / (here - past[0]), 8.0, 60.0)
         past = here, db
-        pressure *= 10 ** np.clip(-db / slope, -0.3, 0.3)
+        if not same_breath:
+            pressure *= 10 ** np.clip(-db / slope, -0.3, 0.3)
         trim -= off
     return best and best[1:]
 
@@ -109,26 +123,45 @@ def _off_after_slur(instrument, row, layer, found, lift, other=0.9):
     return abs(measure.cents(max(heard, 1.0), f)) if steady > 0.9 else np.inf
 
 
-def calibrate(instrument, tell=None, workers=None, notes=None, layers=range(len(LAYERS))):
-    """`Calibration` of the instrument, of all its ways or of the usual ones of `notes`. tell: called with a text and a share from 0 to 1."""
+def calibrate(instrument, tell=None, workers=None, notes=None, layers=range(len(LAYERS)), known=None, again=None):
+    """`Calibration` of the instrument, of all its ways or of the usual ones of `notes`. tell: called with a text and a share from 0 to 1.
+    known: a calibration of the same instrument, which is kept, except for the mutes named in `again`: all of them by default."""
     rows, layers = list(range(len(instrument.ways))) if notes is None else [n - instrument.lowest for n in notes], list(layers)
     instrument.air                      # computed once, before the threads
 
-    def attempt(row, lift):
+    def attempt(row, lift, start=None):
+        """start: the settings of the same way without a mute."""
         settings, pressure, trim = [], 1200.0, -20.0
+        plunger = start is not None and len(instrument.mutes[instrument.fitting(instrument.ways[row][2])[0]].openings) > 1
         for layer in layers:
-            found = _search(instrument, row, layer, pressure, trim, lift=lift)
-            if found is None or abs(found[2]) > WORST_CENTS or abs(found[3]) > WORST_DB or abs(found[1]) > LARGEST_TRIM \
+            if start is not None:
+                pressure, trim = start[len(settings)][0], start[len(settings)][1] + (settings[-1][1] - start[len(settings) - 1][1] if settings else 0.0 if plunger else MUTED_TRIM)
+            found = _search(instrument, row, layer, pressure, trim, lift=lift, same_breath=plunger)
+            if found is None or abs(found[2]) > WORST_CENTS or abs(found[3]) > WORST_DB and not plunger \
+                    or abs(found[1]) > (LARGEST_TRIM if start is None else LARGEST_MUTED_TRIM) \
+                    or start is not None and not plunger and found[1] > start[len(settings)][1] + SHORTER_TRIM \
                     or (settings and abs(found[1] - settings[-1][1]) > LARGEST_STEP):
                 return None
             settings.append(found)
             pressure, trim = found[0] * 1.5, found[1]
         return settings, max(_off_after_slur(instrument, row, layer, found, lift) for layer, found in zip(layers, settings))
 
+    def lifts_for(first, most):
+        return (*first, *(lift for lift in (LIFTS if not first else MUTED_LIFTS) if lift not in first))[:most]
+
     def one(row):
+        bare, fitting = instrument.bare(row)
+        name = instrument.fittings[fitting][0]
+        if known is not None and not (name if again is None else name in again):
+            return [tuple(float(getattr(known, f.name)[row, layer]) for f in fields(Calibration)[:6]) for layer in layers], float(known.lift[row])
+        start, first = None, ()
+        if fitting:
+            start, first = done[bare]
+            if not start[0][0]:
+                return start, 0.0
         near = []
-        for lift in LIFTS:
-            if (found := attempt(row, lift)) is not None:
+        for lift in lifts_for(first, 3 if fitting and bare >= len(instrument.notes) else None):
+            if (found := attempt(row, lift, start)) is not None:
                 if found[1] < SLUR_CENTS:
                     return found[0], lift
                 near.append((found[1], lift, found[0]))
@@ -139,12 +172,14 @@ def calibrate(instrument, tell=None, workers=None, notes=None, layers=range(len(
             return [(0.0,) * 6] * len(layers), 0.0           # another way of a note, which will not be used
         raise CalibrationError(f"{instrument.name}: note {instrument.ways[row][0]} does not speak at every dynamic")
 
-    out, lifts = [], []
+    out, lifts, done = [], [], {}
     with ThreadPoolExecutor(workers or os.cpu_count()) as pool:
-        for k, (settings, lift) in enumerate(pool.map(one, rows), 1):
-            out.append(settings)
-            lifts.append(lift)
-            if tell:
-                tell(f"note {instrument.ways[rows[k - 1]][0]}", k / len(rows))
+        for part in ([row for row in rows if not instrument.bare(row)[1]], [row for row in rows if instrument.bare(row)[1]]):
+            for row, (settings, lift) in zip(part, pool.map(one, part)):
+                out.append(settings)
+                lifts.append(lift)
+                done[row] = settings, (lift,)
+                if tell:
+                    tell(f"note {instrument.ways[row][0]}", len(out) / len(rows))
     x = np.array(out)
     return Calibration(*(x[:, :, k] for k in range(6)), np.array(lifts))
