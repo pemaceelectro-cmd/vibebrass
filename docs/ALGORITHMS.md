@@ -54,11 +54,12 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
 - **Range.** Notes that the instrument does not have are left out and returned to the caller.
 - **Breath.** A curve of the controller replaces the dynamics of the notes. At zero it silences them; it never starts one.
 - **Attacks.** By itself a low note takes up to 0.3 s to build up, since it grows from almost nothing. The lips therefore start by buzzing at the pitch of the note,
-  as a player does without the instrument: their opening at rest swings for a few periods, until the tube answers. They also part from closed, lose less energy at first,
-  and get a push of breath. Time to 80 % of the level, mf: 60 ms at most (E3), 52 ms on C4, 25 ms on B flat 4, 12 ms on C6. The start is up to 5 dB louder than the held note.
-  A legato phrase starts without the push and the firmer lips, so more softly and a little later.
+  as a player does without the instrument: their opening at rest swings for a few periods, until the tube answers. They also part from closed.
+  There is very little extra breath at the start (`push`), and the lips lose as much energy as later: more help of that kind makes a loud and bright burst, heard as a click. Time to
+  80 % of the level, mf: 42 ms at most (E3), 38 ms on C4, 19 ms on B flat 4, 11 ms on C6. On every instrument, the highest pulse of the start is less than 4.5 dB above the held note,
+  and less than 3.3 dB in nine notes out of ten. A legato phrase starts more softly and a little later.
 - **Short notes** last at least the time that they need to speak, or their written length. Staccato and staccatissimo reach the level of normal notes, within
-  2.5 dB, and accents are about 2.5 dB louder.
+  2.5 dB, and accents are about 2.5 dB louder. They take more breath from beginning to end (`weight`), not only at the start.
 - **Slurs.** When the harmonic changes, the lips buzz on the new note and the valves fade from one length to the other. When it does not, the length glides instead: two lengths
   heard at once can cancel the harmonic that the lips hold. All 1272 slurs of up to an octave, at p and f, reach the right note. The breath eases at the change, by a
   fifth or, when the harmonic changes, by half, and comes back over 40 ms; the buzz grows over 10 ms, and is weaker when soft. A slight dip between two notes is wanted, on
@@ -92,13 +93,14 @@ A tenor with one thumb valve (F) and a bass with two (F, G flat, and D with both
   `slide_use` is how much of the error of a harmonic the slide corrects: 80 %, by assumption. All the way in it cannot: D4 and D5 stay 14 cents flat.
 - **Calibration.** Tenor C2 to D5, bass B flat 1 to B flat 4, pp to ff, all within 1.2 cents and 0.5 dB. The other ways to play each note, with one valve
   at most, are calibrated as well, for the glissandos: 6 of them do not speak and are not used. Pressures from 0.9 to 6.6 kPa.
-- **Attacks.** Time to 70 % of the level: 50 ms in the middle case, 107 ms at most (B flat 1, ff).
+- **Attacks.** Time to 70 % of the level: 45 ms in the middle case, 107 ms at most (B flat 1).
 - **Glissando.** A note marked `glissando` slides to the next one, which must touch it, and arrives when that one starts. Both are played on one harmonic with the same valves, so
   an interval of more than six semitones is impossible, and some smaller ones are too, as on the real instrument. The first note is then slurred to the second, and
   `Player.broken_glissandos` reports it. The level dips by 3.5 dB at most.
-- **Slurs.** When only the slide moves, it takes 45 ms and 45 ms more per metre of tube, while the breath eases: a short smear remains. Leaps have their own settings
+- **Slurs.** When only the slide moves, it takes 60 ms and 90 ms more per metre of tube, while the breath eases: a short smear remains. Leaps have their own settings
   (`SLIDE_LEAPS` in `performance/player.py`), softer in a scale. The level dips by 7 dB in the middle slur. In a slurred scale of two octaves nothing stands out by more than 3 dB, and holes stay under 20 ms. Wide slurs in the
-  low register are the weak point: the level can stay 6 dB down for about 0.1 s, and a few low notes swell by 4 to 7 dB when they take over.
+  low register are the weak point: the level can stay 6 dB down for about 0.1 s, and a few low notes swell by 4 to 7 dB when the slide shortens. When only a valve moves, the lips do not buzz and the lengths take 60 ms to
+  fade: faster, one pulse stood out by up to 9 dB.
 - **Noise.** The slide makes a soft breeze that follows its speed, 34 dB at 1 m; the valves knock.
 - **Load.** About 4 % of a core for one player, without the room.
 
@@ -117,7 +119,7 @@ Three valves and a thumb valve between the F and B flat sides (`HornInstrument` 
   apart or little more, and the lips must be set more precisely to find them.
 - **Calibration.** B1 to F5 open and F3 to C5 stopped, pp to ff, within 2 cents and 0.5 dB. Pressures of the open notes from 0.6 to 7 kPa. It takes one minute. Some high notes do not
   come by themselves when the lips rise to them: a slur needs the buzz of the lips, as below.
-- **Attacks.** Time to 70 % of the level: 50 ms in the middle case, 0.12 s at most.
+- **Attacks.** Time to 70 % of the level: 40 ms in the middle case, 0.1 s at most.
 - **Slurs.** All those tested reach the note. Lengths glide or fade according to the case (`HORN_LEAPS` in `performance/player.py`). The level dips by 6 dB in the middle slur. In a slurred scale of two octaves, over 24
   performances, no pulse stands out by more than 3.5 dB and no hole lasts more than 50 ms. The weak point is between A flat 2 and D3, where the level can stay low for 0.1 to 0.15 s,
   and a few slurs, where a pulse can stand out by 4 dB.

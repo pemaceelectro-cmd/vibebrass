@@ -207,3 +207,31 @@ def test_short_and_accented_notes_are_as_loud_as_the_others(file):
     loud = {a: np.array(run(one, [(*i, a) for i in items])) for a in ("normal", "accent", "staccato", "staccatissimo")}
     assert np.all(np.abs(loud["staccato"] - loud["normal"]) < 2) and np.all(np.abs(loud["staccatissimo"] - loud["normal"]) < 2.5)
     assert np.all(loud["accent"] > loud["normal"] + 0.5)
+
+
+@pytest.mark.parametrize("file", ["trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double", "tuba_bb"])
+def test_notes_do_not_start_with_a_click(file):
+    """The highest pulse of the start, against those of the note once it is held."""
+    p = Player(*instrument_file.read(container.FOLDER / f"{file}.vbinst")[1:], CALM)
+
+    def one(item):
+        wave = np.abs(p.render([Note(0, 0.9, *item)])[0])
+        return 20 * np.log10(wave[:int(0.1 * FS)].max() / wave[int(0.45 * FS):int(0.8 * FS)].max())
+    clicks = run(one, [(pitch, layer) for pitch in p.instrument.notes[::4] for layer in (1, 3, 4)])
+    assert max(clicks) < 4.5 and np.percentile(clicks, 90) < 3.3
+
+
+@both
+def test_a_valve_does_not_click_in_a_slur(name):
+    p = player(name)
+    ways = {pitch: p.instrument.fingering(pitch) for pitch in p.instrument.notes}
+    items = [(a, b) for a in ways for b in ways if 0 < b - a <= 7 and ways[a][0] == ways[b][0] and
+             p.instrument.pressed(ways[a][1]) != p.instrument.pressed(ways[b][1])][::3]
+
+    def one(item):
+        wave = np.abs(p.render([Note(0, 0.6, item[0], 1, "legato"), Note(0.6, 0.7, item[1], 1)])[0])
+
+        def peak(a, b):
+            return wave[int((0.6 + a) * FS):int((0.6 + b) * FS)].max()
+        return 20 * np.log10(peak(0, 0.08) / max(peak(-0.1, -0.01), peak(0.3, 0.6)))
+    assert max(run(one, items)) < 3

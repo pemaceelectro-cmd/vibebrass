@@ -16,8 +16,8 @@ RATE = FS / kernel.HOP                  # Hz, of the controls
 TOP = len(LAYERS) - 1
 SHELF_DB, SHELF_HZ = 7.0, 2000.0        # of the brightness at its ends
 PUSH_TIME = 0.05                        # s
-# A note builds up from nothing, over many round trips in the tube. To help it, the lips lose less at first, and part from closed.
-FIRM_TIME = 0.12                        # s
+# A note builds up from nothing, over many round trips in the tube. To help it, the lips part from closed and buzz (BUZZ_TIME). More pressure at first would
+# help too, but it makes a loud, bright burst, heard as a click: there is little of it.
 # A slur has no tongue: the player eases the breath (`slur_ease`, `leap_ease`) within EASE_TIME and gives it back over EASE_BACK, so that the new note
 # grows into its place. Its lips buzz for a shorter time than after the tongue, and no more than the note needs to come: a slight dip between two slurred
 # notes is wanted. A buzz that fills it makes the new note sound tongued.
@@ -45,10 +45,10 @@ class Leap:
 
 
 # Of an instrument with a slide, set by measurement: the fewest pulses that stand out of the wave, without holes. Style says those of the valves.
-# In a scale the lips hardly move from one harmonic to the next, and need less help.
+# In a scale the lips hardly move from one harmonic to the next, and need less help. A valve alone needs none, and a slow change: faster, one pulse stands out.
 STEP = 3                                # semitones
 SLIDE_LEAPS = {"step up": Leap(0.7, 0.5, 0.030, 0.020), "step down": Leap(1.4, 0.5, 0.030, 0.020),
-               "up": Leap(1.4, 0.5, 0.020, 0.010), "down": Leap(2.1, 0.5, 0.010, 0.010), "valve": Leap(1.0, 0.5, 0.030, 0.020)}
+               "up": Leap(1.4, 0.5, 0.020, 0.010), "down": Leap(2.1, 0.5, 0.010, 0.010), "valve": Leap(0.0, 0.6, 0.060, 0.030)}
 # Of a horn: in the low notes a tube that gets shorter fades; above, it glides, slowly and with little breath, or it would swell. It also glides in a
 # step down to the 4th harmonic or above: two lengths heard at once sometimes stop it.
 HORN_LEAPS = {"step up": Leap(1.5, 0.2, 0.020, 0.020), "step down": Leap(2.1, 0.5, 0.030, 0.020),
@@ -56,7 +56,6 @@ HORN_LEAPS = {"step up": Leap(1.5, 0.2, 0.020, 0.020), "step down": Leap(2.1, 0.
               "glide": Leap(0.0, 0.6, 0.060, 0.030), "glide down": Leap(1.8, 0.75, 0.025, 0.020),
               # From a stopped note, which takes far more breath than an open one.
               "stopped up": Leap(1.7, 0.8, 0.030, 0.010), "stopped down": Leap(3.0, 0.8, 0.030, 0.010), "opened": Leap(1.0, 0.9, 0.050, 0.010)}
-STOPPED_BUZZ = 2.0                      # factor on the buzz of the lips after the tongue: on a stopped note, it is all the help that they get
 # Of a tuba, whose notes last few periods in a slur: the buzz grows and the breath comes back more slowly. Clicks were avoided first: a small hole is part of
 # the slur. On the same harmonic nothing buzzes: a tube that gets shorter fades, one that gets longer glides.
 TUBA_LEAPS = {"step up": Leap(5.0, 0.6, 0.040, 0.030, 0.015, 0.060, 0.1), "step down": Leap(3.0, 0.6, 0.020, 0.020, 0.010, 0.060, 0.1),
@@ -69,21 +68,21 @@ LEAPS = {"slide": SLIDE_LEAPS, "horn": HORN_LEAPS, "tuba": TUBA_LEAPS}
 class Articulation:
     length: float = 0.95                # share of the written duration
     attack: float = 0.005               # s, the tongue leaves the lips
-    push: float = 0.4                   # extra pressure when the note starts, as a share
-    buzz: float = 0.8                   # see BUZZ_TIME
-    firm: float = 5.0                   # factor on the quality of the lips when the note starts: it speaks sooner, and louder at first
+    push: float = 0.1                   # extra pressure when the note starts, as a share
+    buzz: float = 1.6                   # see BUZZ_TIME
     release: float = 0.035              # s
     layers: float = 0.0                 # louder by so many dynamics
+    weight: float = 0.0                 # extra pressure during the whole note, as a share: loud without a burst at the start
 
 
 ARTICULATIONS = {
     "normal": Articulation(),
-    "legato": Articulation(length=1.0, attack=0.015, push=0.0, firm=1.0),
-    "tenuto": Articulation(length=1.0, attack=0.010, push=0.15, buzz=0.6),
-    "accent": Articulation(length=0.9, attack=0.003, push=0.5, buzz=1.0, layers=0.3),
-    "staccato": Articulation(length=0.5, attack=0.004, push=0.4, buzz=1.0, release=0.020),
-    "staccatissimo": Articulation(length=0.28, attack=0.003, push=0.5, buzz=1.2, release=0.014),
-    "glissando": Articulation(length=1.0, attack=0.010, push=0.15, buzz=0.6),       # starts as a tenuto; its end slides to the next note
+    "legato": Articulation(length=1.0, attack=0.015, push=0.0, buzz=0.8),
+    "tenuto": Articulation(length=1.0, attack=0.010, push=0.0, buzz=1.2),
+    "accent": Articulation(length=0.9, push=0.15, buzz=1.8, layers=0.3, weight=0.12),
+    "staccato": Articulation(length=0.5, buzz=2.0, release=0.020, weight=0.12),
+    "staccatissimo": Articulation(length=0.28, buzz=2.4, release=0.014, weight=0.14),
+    "glissando": Articulation(length=1.0, attack=0.010, push=0.0, buzz=1.2),        # starts as a tenuto; its end slides to the next note
 }
 
 
@@ -111,8 +110,8 @@ class Style:
     leap_ease: float = 0.5              # and by this one when the harmonic changes
     valve: float = 0.020                # s, for a valve to move
     glide: float = 0.030                # s, for the tube to change length under a slur that stays on its harmonic
-    slide_time: float = 0.045           # s, for a slide to start and stop under a slur,
-    slide_pace: float = 0.045           # and s more per meter of tube
+    slide_time: float = 0.060           # s, for a slide to start and stop under a slur,
+    slide_pace: float = 0.090           # and s more per meter of tube
     glissando: float = 0.7              # share of a note marked glissando during which the slide moves
     breath_noise: float = 1.0           # factor on that of the instrument
     valve_noise_db: float = 0.0         # added to that of the instrument, valves and slide
@@ -303,7 +302,7 @@ class Player:
         cents = waver + style.vibrato_cents * wave
         gusts = gusts * 10 ** (style.vibrato_cents * wave / 20 * 0.02)     # a fifth of a dB of breath or so per 10 cents
         moves, slot, fade, before = [], 0, np.zeros(n), None
-        gate, quality = np.zeros(n), np.full(n, i.lips.quality)
+        gate = np.zeros(n)
         rows = (kernel.LIP_FREQUENCY, kernel.LIP_OPENING, kernel.LIP_MASS)
         for k, s in enumerate(line):
             a = ARTICULATIONS[s.note.articulation]
@@ -374,26 +373,26 @@ class Player:
             on = here[:0] if slid[k] else here[t[here] >= s.start]
             help_ = np.clip(self.calibration.rise[ways[k], 2] / HELPED, 0.2, 1.0)       # high notes speak at once
             urge = 0.0 if s.note.stopped else help_         # a stopped bell answers so soon that more would throw the note to another harmonic
+            weight = 0.0 if s.note.stopped else a.weight
             since = t[on] - s.start
             if s.slurred:
                 buzz, lasts = 0.0 if same else help_ * leap.buzz * (1 + leap.louder * (s.note.layer - 2)) * _smooth(since / leap.rise), \
                     max(SLUR_BUZZ_TIME, PERIODS / i.frequency(s.note.pitch) if i.kind in LEAPS else 0.0)
             else:
-                buzz, lasts = help_ * a.buzz * (STOPPED_BUZZ if s.note.stopped else 1.0), BUZZ_TIME
+                buzz, lasts = help_ * a.buzz, BUZZ_TIME
             c[kernel.LIP_OPENING, on] *= 1 + buzz * np.exp(-since / lasts) * np.sin(2 * np.pi * i.frequency(s.note.pitch, style.equal, ways[k]) * since)
             if s.slurred:
                 ease, back = (style.slur_ease, EASE_BACK) if same and not eased else (leap.ease, leap.back)
                 gate[on] = 1 - ease * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / back)
             else:
-                gate[on] = _smooth(since / a.attack) * (1 + urge * a.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME))
-                quality[on] = i.lips.quality * a.firm ** (urge * np.exp(-since / FIRM_TIME))
+                gate[on] = _smooth(since / a.attack) * (1 + weight * (1 - 0.1 * s.note.layer) + urge * a.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME))
                 c[kernel.LIP_OPENING, here[t[here] < s.start]] = 0.0
             if following is None or not following.slurred:
                 off = here[t[here] >= s.stop - a.release]
                 gate[off] *= 1 - _smooth((t[off] - s.stop + a.release) / a.release)
         c[kernel.MOUTH] *= gate * gusts
         c[kernel.FADE] = fade
-        c[kernel.LIP_Q] = quality
+        c[kernel.LIP_Q] = i.lips.quality
         c[kernel.BREATH] = i.breath_noise * style.breath_noise
         if not line:
             c[kernel.LIP_FREQUENCY], c[kernel.LIP_OPENING], c[kernel.LIP_MASS] = i.lips.settings(i.lips.REFERENCE, 200.0, 0)
