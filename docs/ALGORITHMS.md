@@ -13,7 +13,7 @@ One player is one loop at 96 kHz (`python/vibebrass/dsp/brass_kernel.py`).
 | Cup and throat | A compliance and an inertance, solved together with the flow, without a delay |
 | Backbore and leadpipe | 86 short cylinders, one sample of travel each. Waves scatter where the radius changes |
 | Tube | A delay line each way. On the way out the crests travel faster than the troughs: this makes loud notes brassy |
-| Valves | They lengthen the tube. A valve that moves fades from one length to the other in 16 ms |
+| Valves | They lengthen the tube. A valve that moves fades from one length to the other in 12 ms, or glides (see Slurs) |
 | Bell | Two finite impulse responses, computed from the bore: what comes back (768 taps) and what is heard at 1 m on the axis (256 taps) |
 
 The filters come from the transfer matrices of the bore (`model/bore.py`): short lossy cylinders, and the radiation of a baffled piston. A test plays
@@ -50,10 +50,13 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
 - **One note at a time.** The last one wins, and the one before comes back if it is still held. Notes that overlap, or that are marked legato, are slurred.
 - **Range.** Notes that the instrument does not have are left out and returned to the caller.
 - **Breath.** A curve of the controller replaces the dynamics of the notes. At zero it silences them; it never starts one.
-- **Attacks.** From rest, a low note takes up to 0.3 s to build up. The lips therefore start closed, lose less energy for 0.1 s, and get a push of breath,
-  more of it for slow notes. Time to 70 % of the level, mf: about 0.10 s on E3, 0.16 s on C4 (the slowest region, fingered 1+3), 0.05 s on B flat 4, 0.01 s on C6.
+- **Attacks.** By itself a low note takes up to 0.3 s to build up, since it grows from almost nothing. The lips therefore start by buzzing at the pitch of the note,
+  as a player does without the instrument: their opening at rest swings for a few periods, until the tube answers. They also part from closed, lose less energy at first,
+  and get a push of breath. Time to 80 % of the level, mf: 60 ms at most (E3), 52 ms on C4, 25 ms on B flat 4, 12 ms on C6. The start is up to 5 dB louder than the held note.
 - **Short notes** last at least the time that they need to speak, or their written length.
-- **Slurs.** All 1272 slurs of up to an octave, at p and f, reach the right note. The level dips by 4 dB in the middle one, by up to 20 dB in the worst.
+- **Slurs.** When the harmonic changes, the lips buzz on the new note and the valves fade from one length to the other. When it does not, the length glides instead: two lengths
+  heard at once can cancel the harmonic that the lips hold. All 1272 slurs of up to an octave, at p and f, reach the right note. The level dips by 2 dB in the middle one,
+  and stays more than 6 dB down for 19 ms in the worst. Some new notes start louder than they go on: 3 dB for one slur in ten, 7 dB in the worst.
 - **Vibrato.** On the wheel, zero by default, or automatic on notes longer than half a second.
 - **Noises.** Breath (turbulence that follows the flow) and valves (a small synthetic knock, 48 dB at 1 m), both adjustable.
 - **Brightness.** A shelf of ±7 dB above 2 kHz on what is heard. The deeper settings, lip frequency and brassiness, are in the preset and ask for a new calibration.

@@ -76,9 +76,23 @@ def test_the_wave_gets_steeper_only_with_brassiness():
 
 
 def test_notes_start_soon_enough():
-    limits = {52: 0.13, 60: 0.18, 65: 0.10, 70: 0.07, 77: 0.05}
-    for pitch, limit in limits.items():
-        assert measure.rise_time(play(Note(0, 0.8, pitch))[:int(0.7 * FS)], FS) < limit, pitch
+    def one(pitch):
+        return measure.rise_time(play(Note(0, 0.8, pitch))[:int(0.7 * FS)], FS)
+    times = run(one, TRUMPET.notes)
+    assert max(times) < 0.07 and max(times[70 - TRUMPET.lowest:]) < 0.035
+
+
+def test_slurs_keep_the_sound_going():
+    """No hole longer than an instant between two notes: the level, over 10 ms, against the softer of the two."""
+    def one(item):
+        a, b, layer = item
+        x = play(Note(0, 0.4, a, layer, "legato"), Note(0.4, 0.5, b, layer))
+        level = np.sqrt(np.convolve(x * x, np.ones(960) / 960, "same"))
+        floor = min(level[int(0.33 * FS)], level[int(0.75 * FS)])
+        return np.sum(level[int(0.39 * FS):int(0.65 * FS)] < 0.5 * floor) / FS
+    some = [(a, b, layer) for a in TRUMPET.notes for b in TRUMPET.notes if 0 < abs(a - b) <= 12 for layer in (1, 3)][::7]
+    holes = run(one, some)
+    assert max(holes) < 0.03 and np.percentile(holes, 90) < 0.01
 
 
 def test_natural_intonation_and_fingering():
@@ -159,3 +173,16 @@ def test_calibration_of_one_note_from_nothing():
     k = 70 - TRUMPET.lowest
     assert np.allclose(found.pressure[0], CALIBRATION.pressure[k, [1, 3]], rtol=0.05)
     assert np.max(np.abs(found.error_cents)) < 1.5
+
+
+def test_a_fast_slurred_scale_has_no_holes():
+    """Several performances: the small wavering of the player changes how each note takes over from the one before."""
+    up = [58, 60, 62, 63, 65, 67, 69, 70, 72, 74, 75, 77, 79, 81, 82]
+    notes = [Note(0.14 * k, 0.14, p, articulation="legato") for k, p in enumerate(up + up[-2::-1])]
+
+    def one(seed):
+        x = play(*notes, style=Style(seed=seed))
+        level = np.sqrt(np.convolve(x * x, np.ones(960) / 960, "same"))[int(0.1 * FS):int(3.9 * FS)]
+        quiet = np.diff(np.r_[0, level < 0.4 * np.median(level), 0].astype(int))
+        return max(np.flatnonzero(quiet < 0) - np.flatnonzero(quiet > 0), default=0) / FS
+    assert max(run(one, range(1, 9))) < 0.03

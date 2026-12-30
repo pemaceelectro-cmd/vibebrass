@@ -18,6 +18,10 @@ SHELF_DB, SHELF_HZ = 7.0, 2000.0        # of the brightness at its ends
 PUSH_TIME = 0.05                        # s
 # A note builds up from nothing, over many round trips in the tube. To help it, the lips lose less at first, and part from closed.
 FIRM, FIRM_TIME = 5.0, 0.12             # factor on their quality, s
+SLUR_FIRM_TIME = 0.04                   # s
+# The lips also buzz by themselves at the pitch of the note, as a player does without the instrument: their opening at rest moves by this share,
+# for a few periods, until the tube answers.
+BUZZ_TIME = 0.05                        # s
 HELPED = 0.1                            # s: a note that takes this long to rise by itself gets the whole help
 
 
@@ -26,6 +30,7 @@ class Articulation:
     length: float = 0.95                # share of the written duration
     attack: float = 0.005               # s, the tongue leaves the lips
     push: float = 0.4                   # extra pressure when the note starts, as a share
+    buzz: float = 0.8                   # see BUZZ_TIME
     release: float = 0.035              # s
     layers: float = 0.0                 # louder by so many dynamics
 
@@ -33,10 +38,10 @@ class Articulation:
 ARTICULATIONS = {
     "normal": Articulation(),
     "legato": Articulation(1.0),
-    "tenuto": Articulation(1.0, 0.010, 0.2),
-    "accent": Articulation(0.9, 0.003, 0.8, 0.035, 0.3),
-    "staccato": Articulation(0.5, 0.004, 0.7, 0.020),
-    "staccatissimo": Articulation(0.28, 0.003, 1.0, 0.014),
+    "tenuto": Articulation(1.0, 0.010, 0.15, 0.6),
+    "accent": Articulation(0.9, 0.003, 0.5, 1.0, 0.035, 0.3),
+    "staccato": Articulation(0.5, 0.004, 0.4, 1.0, 0.020),
+    "staccatissimo": Articulation(0.28, 0.003, 0.5, 1.2, 0.014),
 }
 
 
@@ -57,10 +62,10 @@ class Style:
     automatic_vibrato: bool = False     # only on long notes, after a moment
     life: float = 1.0                   # small wavering of the breath and of the lips
     brightness: float = 0.0             # -1 dark, 1 brilliant: a shelf on what is heard, the instrument stays the same
-    slur: float = 0.014                 # s, for the lips to change note
-    slur_dip: float = 0.1               # share of the breath held back while they do
-    slur_firm: float = 5.0              # factor on their quality then
-    valve: float = 0.016                # s, for a valve to move
+    slur: float = 0.020                 # s, for the lips to change note
+    slur_buzz: float = 4.0              # of the lips on the new note, when the harmonic changes
+    slur_firm: float = 3.0              # factor on their quality then
+    valve: float = 0.012                # s, for a valve to move
     breath_noise: float = 1.0           # factor on that of the instrument
     valve_noise_db: float = 0.0         # added to that of the instrument
     seed: int = 1
@@ -205,6 +210,7 @@ class Player:
                 for row, value in zip(rows, (own, opening, mass)):
                     c[row, here] = value
                 c[kernel.MOUTH, here] = pressure
+            same = k > 0 and i.fingering(s.note.pitch)[0] == i.fingering(line[k - 1].note.pitch)[0]
             # Valves: the new length goes where nothing is heard, then takes over.
             if before is None:
                 for row in (kernel.DELAY_A, kernel.DELAY_B):
@@ -215,6 +221,10 @@ class Player:
                 c[kernel.DELAY_A + slot, here] = delay
                 route[slot, here] = drop
                 x = _smooth((t[here] - t[first] - 1 / RATE) / style.valve)
+                if s.slurred and same:          # the lips hold the harmonic: the length glides, since two lengths at once would stop it
+                    old = kernel.DELAY_A + 1 - slot
+                    both = c[old, here] ** (1 - x) * delay ** x
+                    c[old, here] = c[kernel.DELAY_A + slot, here] = both
                 fade[here] = x if slot else 1 - x
                 moved = set(VALVES[before]) ^ set(VALVES[drop])
                 if moved:
@@ -222,15 +232,17 @@ class Player:
             before = drop
             # Tongue.
             on = here[t[here] >= s.start]
+            help_ = np.clip(self.calibration.rise[s.note.pitch - i.lowest, 2] / HELPED, 0.2, 1.0)       # high notes speak at once
+            since = t[on] - s.start
+            buzz = help_ * (a.buzz if not s.slurred else 0.0 if same else style.slur_buzz)
+            c[kernel.LIP_OPENING, on] *= 1 + buzz * np.exp(-since / BUZZ_TIME) * np.sin(2 * np.pi * i.frequency(s.note.pitch, style.equal) * since)
             if s.slurred:
-                since = t[on] - s.start
-                gate[on] = 1 - style.slur_dip * np.exp(-((since - 0.5 * style.slur) / (0.5 * style.slur)) ** 2)
-                quality[on] = i.lips.quality * style.slur_firm ** np.exp(-since / FIRM_TIME)
+                gate[on] = 1.0
+                if not same:
+                    quality[on] = i.lips.quality * style.slur_firm ** np.exp(-since / SLUR_FIRM_TIME)
             else:
-                since = t[on] - s.start
-                help_ = np.clip(self.calibration.rise[s.note.pitch - i.lowest, 2] / HELPED, 0.2, 2.2)       # high notes speak at once
                 gate[on] = _smooth(since / a.attack) * (1 + help_ * a.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME))
-                quality[on] = i.lips.quality * FIRM ** (min(help_, 1.6) * np.exp(-since / FIRM_TIME))
+                quality[on] = i.lips.quality * FIRM ** (help_ * np.exp(-since / FIRM_TIME))
                 c[kernel.LIP_OPENING, here[t[here] < s.start]] = 0.0
             if following is None or not following.slurred:
                 off = here[t[here] >= s.stop - a.release]
