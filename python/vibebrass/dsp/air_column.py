@@ -13,7 +13,8 @@ SIZE = 1 << 14                          # of the transforms
 SHIFT = 16                              # samples: the filters start before zero, the tube gives this time back
 BELL_TAPS, HORN_TAPS = 768, 256         # of a bell of SHORT_BELL
 LONG_BELL_TAPS, LONG_HORN_TAPS = 1536, 1024     # of a longer one: its low notes also ring for longer
-SHORT_BELL = 0.6                        # m
+WIDE_BELL_TAPS, WIDE_HORN_TAPS = 4096, 2048     # of a tuba, whose bell is most of the tube
+SHORT_BELL, LONG_BELL = 0.6, 1.8        # m
 HEAD = 150                              # samples: the travel in a bell beyond this is left out of what is heard, which comes that much sooner
 FADE_OUT = (28000.0, 44000.0)           # Hz: nothing is asked of the filters above
 STEEP = 1.2                             # (gamma + 1) / 2 of air
@@ -64,16 +65,20 @@ def design(bore, extras, hand=None, stopped=None):
     narrow = np.sum(step / radii)
     root = acoustics.LOSS * np.sqrt(f) * (1 + 1j)
     bells, delays = [], []
-    short = bore.bell_length <= SHORT_BELL
+    bell_taps, horn_taps = (BELL_TAPS, HORN_TAPS) if bore.bell_length <= SHORT_BELL else (LONG_BELL_TAPS, LONG_HORN_TAPS) if bore.bell_length <= LONG_BELL \
+        else (WIDE_BELL_TAPS, WIDE_HORN_TAPS)
     for extra, state in zip(extras, states):
         way = 2 * ((bore.tube_length + extra) / bore.tube_radius + narrow)
-        bells.append(_impulse(waves[state][0] * np.exp(-root * way), f, BELL_TAPS if short else LONG_BELL_TAPS))
+        bells.append(_impulse(waves[state][0] * np.exp(-root * way), f, bell_taps))
         segment = outward / step / kernel.SEGMENTS
         delays.append((2 * (outward + extra)) / step - kernel.SEGMENTS * segment - SHIFT)
     # In the bell the wave spreads, and soon stops getting steeper. The valves are left out.
     length = bore.tube_length + bore.leadpipe_length + 0.25 * bore.bell_length
     horn = np.array([_impulse(transmittance * np.exp(-root * (bore.tube_length / bore.tube_radius + narrow)), f,
-                              HORN_TAPS if short else LONG_HORN_TAPS, max(0, int(bore.bell_length / step) - HEAD)) for _, transmittance in waves])
+                              horn_taps, max(0, int(bore.bell_length / step) - HEAD)) for _, transmittance in waves])
+    if bore.bell_length > LONG_BELL:    # a steady flow is not heard: what the end of the response cut would let it through
+        window = np.hanning(horn_taps + 2)[1:-1]
+        horn -= horn.sum(axis=1, keepdims=True) * window / window.sum()
     c = np.zeros(kernel.CONSTANTS)
     c[kernel.COMPLIANCE], c[kernel.INERTANCE] = bore.compliance, bore.inertance
     c[kernel.FIRST_IMPEDANCE] = acoustics.RHO * acoustics.C / area[0]

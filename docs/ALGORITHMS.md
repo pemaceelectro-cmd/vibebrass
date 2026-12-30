@@ -2,9 +2,9 @@
 
 All figures were measured on this code on 2026-12-30, on a cloud machine with 4 cores. The lips and the levels
 were set by measurement; the trumpet was then listened to and its slurs corrected. The staccatos of the trombones were corrected in the same way.
-Nobody had listened to the horn when this was written.
+Nobody had listened to the tuba when this was written.
 
-The figures are those of the trumpet. What is different in [a trombone](#trombones) and in [a horn](#double-horn) is at the end.
+The figures are those of the trumpet. What is different in [a trombone](#trombones) in [a horn](#double-horn) and in [a tuba](#tuba) is at the end.
 
 ## Model
 
@@ -123,10 +123,26 @@ Three valves and a thumb valve between the F and B flat sides (`HornInstrument` 
   and a few slurs, where a pulse can stand out by 4 dB.
 - **Place.** The bell points away from the listener: `in_room(..., backward=True)` sends a duller sound to the direct path. How much duller is an assumption.
 
+## Tuba
+
+A contrabass in B flat with four valves (`TubaInstrument` in `model/instrument.py`), D1 to C4 as they sound.
+
+- **Bore.** Fitted like the others, from the usual sizes of one with a bore of 19.2 mm and a bell of 41 cm: the resonances 2 to 10 are within 35 cents of a harmonic series.
+  The dimensions are plausible ones, not measured. The bell is 3.1 m of the tube, so its response is long: 4096 taps for what comes back. With 2560, the resonance of
+  B flat 1 was 4 dB too low and that note was slower to speak. What is heard takes 2048, without its steady part, which the cut would let through as a false very low sound.
+- **Valves.** The fourth lowers by a fourth and replaces 1+3. Its combinations are too short; `slide_use` is the share of that error that the player corrects: 80 %, by assumption.
+  The lowest note, 1+2+4, stays 15 cents sharp.
+- **Lips.** Much heavier for the low notes than for the high ones (mass in 1/f^1.6), wide (25 mm), and with little loss (quality 16).
+- **Calibration.** D1 to C4, pp to ff, within 1.2 cents and 0.3 dB. Each trial lasts 1.3 s: with 0.7 s the low notes had not reached their level and the search failed.
+- **Attacks.** Below F sharp 2, 70 % of the level is reached after 0.08 to 0.2 s, for few periods fit in less; the slowest are B1 and C2, on the 3rd harmonic with many valves. High notes take 30 to 50 ms.
+- **Slurs** (`TUBA_LEAPS` in `performance/player.py`). Clicks were avoided first, and small holes left, which the listener preferred. On the same harmonic the lips do not buzz.
+  In slurred scales nothing stood out by more than 4 dB. The slur from B flat 1 to C2 leaves a hole of about 60 ms in a scale; of 150 slurs of up to an octave tried alone, one in ten had a hole of more than 40 ms, 180 ms in the worst.
+- **Load.** About 17 % of a core for one player, without the room: four times a trombone. The long response of the bell is the reason, and could be computed in blocks.
+
 ## Missing
 
 - Pedal notes of the trombones.
 
-- The tuba, the mutes (that of the horn too), flutter tonguing, falls and doits, ensembles, scores, the editor, the plug-in.
+- The mutes (that of the horn too), flutter tonguing, falls and doits, ensembles, scores, the editor, the plug-in.
 - The noise of the breath taken between phrases.
 - An ear: brightness, attacks, noises and levels have to be judged by listening.

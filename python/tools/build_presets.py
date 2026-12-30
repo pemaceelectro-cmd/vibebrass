@@ -1,6 +1,6 @@
 """Writes the presets of the instruments from their definitions here."""
 from vibebrass.model.bore import Bore
-from vibebrass.model.instrument import HornInstrument, Instrument, Lips, SlideInstrument
+from vibebrass.model.instrument import HornInstrument, Instrument, Lips, SlideInstrument, TubaInstrument
 from vibebrass.presets import instruments, library
 
 # Cup, leadpipe, tube and bell: fitted so that the resonances 2 to 10 make a harmonic series, starting from usual sizes (tools/tune_bore.py).
@@ -32,12 +32,20 @@ HORN = HornInstrument(
     Lips(mass=5.9, quality=16.0, width=0.014, mass_slope=1.35), open_note=34, lowest=35, highest=77, levels_db=(80.0, 86.0, 92.0, 98.5, 106.0),
     long_tube=0.9824 + 0.09)
 
+# Contrabass tuba: fitted in the same way, from the usual sizes of one in B flat with a bore of 19.2 mm. The bell is taken from the end of the valves on.
+TUBA = TubaInstrument(
+    "tuba_bb", "Contrabass tuba in B flat",
+    Bore(cup_volume=18.1e-6, throat_radius=4.1e-3, throat_length=0.012, backbore_length=0.09, entry_radius=7e-3, leadpipe_length=0.8552,
+         tube_radius=9.6e-3, tube_length=1.5698 + 0.25, bell_length=3.0964, bell_radius=0.205, bell_flare=0.8243),
+    Lips(ratio_soft=0.78, ratio_loud=0.71, mass=2.2, quality=16.0, width=0.025, mass_slope=1.6), open_note=22, lowest=26, highest=60, slide_use=0.8, levels_db=(82.0, 88.0, 94.0, 100.0, 106.0))
+
 PROVENANCE = "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model"
 DOCUMENTS = (
     instruments.document(TRUMPET, PROVENANCE, "Three valves. Notes as they sound."),
     instruments.document(TENOR, PROVENANCE, "Slide, and a thumb valve that lowers by a fourth."),
     instruments.document(BASS, PROVENANCE, "Slide, and two thumb valves: F, G flat, and D with both."),
-    instruments.document(HORN, PROVENANCE, "Three valves and a thumb valve between the F and B flat sides, right hand in the bell. Notes as they sound."))
+    instruments.document(HORN, PROVENANCE, "Three valves and a thumb valve between the F and B flat sides, right hand in the bell. Notes as they sound."),
+    instruments.document(TUBA, PROVENANCE, "Four valves. Notes as they sound."))
 
 if __name__ == "__main__":
     for doc in DOCUMENTS:
