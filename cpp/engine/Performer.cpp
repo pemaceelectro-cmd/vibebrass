@@ -30,6 +30,9 @@ constexpr double kSteadyBend = 0.6, kFlatTime = 0.028, kTouchLasts = 0.040;
 constexpr double kMutedTouch = 0.8, kMostTouch = 0.75, kMostEased = 1.3;
 constexpr double kBendSpread = 0.45, kTouchSpread = 0.16, kPaceSpread = 0.25, kCarefulSpread = 0.08, kEaseSpread = 0.35;
 constexpr double kLeanShare = 0.22, kLeanMost = 0.15, kLeanTime = 0.018, kLateShare = 0.08, kLateTime = 0.014, kSlideWaver = 2.2;
+// Pitch wheel, see OFF_DOWN and the others in live/player.py.
+constexpr double kOffDown = 1.0, kOffUp = 0.5, kMostDown = 0.3, kMostUp = 0.2, kPull = 0.16, kPullLow = 0.6;
+constexpr double kSoftDown = 0.65, kSoftUp = 0.5, kSoftLeast = 0.4, kSoftMost = 0.7;
 // Round robin, standard deviations of a full one: loudness (dynamics), pitch (cents); shares of the push and of the buzz of the lips, of the time of
 // the tongue, of the length of a staccato. Assumed.
 constexpr double kLoudSpread = 0.14, kPitchSpread = 2.5, kUrgeSpread = 0.15, kTongueSpread = 0.25, kLengthSpread = 0.08;
@@ -49,7 +52,7 @@ double fixedLength(Articulation x) { return x == Articulation::Staccato ? 0.13 :
 bool slurs(Articulation x) {
   return x == Articulation::Normal || x == Articulation::Tenuto || x == Articulation::Flutter || x == Articulation::Fall || x == Articulation::Doit;
 }
-double smoothing(Control x) { return x == Control::Breath ? 0.012 : x == Control::Hand ? 0.03 : 0.02; }
+double smoothing(Control x) { return x == Control::Breath ? 0.012 : x == Control::Hand || x == Control::Bend ? 0.03 : 0.02; }
 double layerOf(double breath) { return kLayers * breath - 1; }
 
 /// Share of its way that the slide has made, t s after the middle. It leaves `out` s before, and is there `in` s after.
@@ -130,6 +133,7 @@ void Performer::reset() {
   quiet_ = static_cast<long long>(kAsleep * kHopRate) + 1;
   sounds_ = asked_ = shift_.on = leans_ = drawn_ = touches_ = false;
   held_ = -1, down_ = slot_ = 0;
+  rides_ = false, speed_[0] = speed_[1] = 0.0;
   route_[0] = route_[1] = 0;
   std::fill(std::begin(noises_), std::end(noises_), Noise());
   const auto s = instrument_->lips.at(233.08, 200.0, 0);
@@ -391,6 +395,7 @@ void Performer::begin() {
   } else sound_.late = gained;                         // the same note again
   moveNoises(was, drop, x.travel, slurred ? x.glide : kValve);
   held_ = w.row, heldNote_ = w.note;
+  rides_ = false;                                      // the wheel now starts from another place
   if (const double lasts = fixedLength(w.note.articulation); lasts > 0.0) close(std::max(t_ + static_cast<long long>(lasts * longer * kHopRate), least()), a.release);
   else if (w.released) release();
 }
@@ -442,8 +447,26 @@ void Performer::moveNoises(int was, int now, double travel, double lasts) {
   }
 }
 
-void Performer::addNoises(double* out, int n) {
-  // rms of the filtered noise of the slide, for a noise of variance 1/3: b = 0.03 (1 - z^-2), a = 1 - 1.92 z^-1 + 0.94 z^-2.
+Performer::Wheel Performer::wheel(int row, double layer, double cents) const {
+  const Instrument& i = *instrument_;
+  const bool slides = i.kind == Kind::Slide;
+  const double harmonic = i.harmonic(row), whole = harmonic * kSoundSpeed / (2 * i.frequency(row, 0.0));
+  const double slid = slides ? within(cents, 1200 * std::log2(whole / (whole + i.slideLength() - i.slide(row))), 1200 * std::log2(whole / (whole - i.slide(row)))) : 0.0;
+  const double lips = cents - slid, step = 1200 * std::log2((harmonic + 1) / harmonic);
+  const bool down = lips < 0;
+  const double off = within(lips * (down ? kOffDown : kOffUp) * std::pow(std::min(harmonic / 4, 1.0), 1.5), -kMostDown * step, i.kind == Kind::Horn ? 0.0 : kMostUp * step);
+  const double lost = (down ? kSoftDown : kSoftUp) * std::abs(lips) / 100 * within(layer / 2, kSoftLeast, 1);
+  return {cents - (kPull + kPullLow / harmonic) * off, off, std::min(lost, kSoftMost * std::max(layer, 0.0)), whole * (std::exp2(-slid / 1200) - 1)};
+}
+
+/// The noise of a slide that the wheel moves, for the block.
+void Performer::breeze(double travel, int n) {
+  speed_[1] = rides_ ? std::min(std::abs(travel - travel_) / 2 / (n / kHopRate) / kFast, 1.5) : 0.0;
+  rides_ = true, travel_ = travel;
+}
+
+/// rms of the filtered noise of the slide, for a noise of variance 1/3: b = 0.03 (1 - z^-2), a = 1 - 1.92 z^-1 + 0.94 z^-2.
+static double metal() {
   static const double loud = [] {
     double sum = 0.0, y1 = 0.0, y2 = 0.0;
     for (int k = 0; k < 4000; ++k) {
@@ -452,6 +475,21 @@ void Performer::addNoises(double* out, int n) {
     }
     return std::sqrt(sum / 3);
   }();
+  return loud;
+}
+
+void Performer::addNoises(double* out, int n) {
+  const double loud = metal();
+  if ((speed_[0] > 0.0 || speed_[1] > 0.0) && moveNoise_ > 0.0) {
+    const double level = moveNoise_ * kReference * std::pow(10.0, instrument_->slideNoise / 20) / loud;
+    double (&m)[4] = metal_;
+    for (int i = 0; i < n; ++i) {
+      const double x = dice_.flat(), z = 0.03 * (x - m[1]) + 1.92 * m[2] - 0.94 * m[3];
+      m[1] = m[0], m[0] = x, m[3] = m[2], m[2] = z;
+      out[i] += level * (speed_[0] + (speed_[1] - speed_[0]) * (i + 1) / n) * z;
+    }
+  }
+  speed_[0] = speed_[1], speed_[1] = 0.0;
   for (Noise& k : noises_) {
     if (!k.left) continue;
     int i = std::min(n, k.wait);
@@ -607,9 +645,11 @@ void Performer::controls(int n) {
     if (automatic[j] != 0.0) depth = std::max(depth, kAutomatic * automatic[j] * smooth((since - 0.3) / 0.35));
     phase_ += kVibratoHz * person_.vibratoRate * std::exp2(rate[j] - 0.5) * life_.pace[look] / kHopRate;
     const double wave = depth * person_.vibratoDepth * std::sin(2 * kPi * (phase_ + person_.phase));
-    const double cents = person_.tuning + s.sharp + waver * life_.waver[look] + wave + 100 * bend[j];
+    const double cents = person_.tuning + s.sharp + waver * life_.waver[look] + wave;
+    const Wheel turned = bend[j] == 0.0 ? Wheel{} : wheel(s.row, layer, 100 * bend[j]);
     const double place = s.note.mute == Mute::Plunger ? hand[j] * places : 0.0;
-    auto x = i.target(s.row, layer - lost[j], cents, place, bends, leaves[j], tubes[0][j], equal_);
+    auto x = i.target(s.row, layer - turned.lost - lost[j], cents + turned.cents, place, bends, leaves[j], tubes[0][j], equal_, turned.off);
+    if (j == n - 1 && i.kind == Kind::Slide && (bend[0] != 0.0 || bend[j] != 0.0)) breeze(turned.travel, n);
     if (s.late != 0.0 || leans_) {
       const double off = s.late * std::exp(-since / s.lateTime) + leant(t);
       x.delay += off, x.frequency /= 1 + off / whole;

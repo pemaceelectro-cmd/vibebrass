@@ -14,8 +14,9 @@ from ..audition import STOPPED
 from ..dsp import brass_kernel as kernel
 from ..dsp.air_column import FS
 from ..dsp.voice import Voice
+from ..model.bore import C
 from ..model.instrument import OutOfRange
-from ..performance.player import (ARTICULATIONS, BENDS, BUZZ_TIME, CHANGE_TIME, EASE_BACK, EASE_TIME, FLAT_TIME, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
+from ..performance.player import (ARTICULATIONS, BENDS, BUZZ_TIME, CHANGE_TIME, EASE_BACK, EASE_TIME, FAST, FLAT_TIME, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
                                   SLIDE_IN, SLIDE_WAVER, TOUCH_AHEAD, Move, Note, Player, Segment, Style, _chance, _smooth, _wander, layer_of_controller, light_tongue, shelf_filter, slide_path, slide_scale)
 from .kit import OPEN
 
@@ -32,11 +33,19 @@ QUIET = 0.060                           # s of silence after which a change of t
 ASLEEP = 1.5                            # s of silence after which nothing is computed
 DEEPEST = 40.0                          # cents, of the vibrato at the end of the wheel
 AUTOMATIC = 12.0                        # cents, of the automatic one
-SMOOTH = {"breath": 0.012, "hand": 0.03}            # s, of the controls; 0.02 for the others
+SMOOTH = {"breath": 0.012, "hand": 0.03, "bend": 0.03}            # s, of the controls; 0.02 for the others
 LARGEST = 32                            # hops computed at once, 5 ms: the controls are updated at least this often
 SLIDE_OUT = 0.035                       # s: under a slur the slide leaves when the key goes down, and has to be quicker than with a written part
 LEAN_TIME = 0.018                       # s that the note before still sounds, bent by the slide that leaves, before another harmonic, or by the lips on an instrument with valves
 TOUCH_LASTS = 0.040                     # s after which a valve no longer stops the breath
+# Pitch wheel. A slide moves as far as it goes. Valves cannot: the lips bend the note, and so they do for what a slide cannot reach. Lips that leave the resonance pull the note
+# only a little way, further on the low harmonics; for it to be where the wheel is, the tube of the model gives the rest. The note is softer, as measured on two trumpeters.
+OFF_DOWN, OFF_UP = 1.0, 0.5             # share of the bend by which the lips are beyond the tube, down and up; less on the harmonics below the fourth
+MOST_DOWN, MOST_UP = 0.3, 0.2           # the most, as a share of the way to the next harmonic, to which the note would jump. Upwards a horn has nothing to spare
+PULL, PULL_LOW = 0.16, 0.6              # share of this that is heard: the first one, and the second one divided by the harmonic
+SOFT_DOWN, SOFT_UP = 0.65, 0.5          # dynamics lost for 100 cents, from mf on
+SOFT_LEAST, SOFT_MOST = 0.4, 0.7        # share of this at pp; the most, as a share of what there is above pp
+METAL = float(np.sqrt(np.sum(lfilter([0.03, 0, -0.03], [1, -1.92, 0.94], np.eye(1, 4000)[0]) ** 2)))            # rms of the noise of the slide, before its level
 TABLE = 40.0                            # s of the small variations, which then come back
 
 
@@ -152,6 +161,7 @@ class LivePlayer:
         self.ungated, self.lean = 0.0, None                             # lean: (first hop, samples) of a slide that leaves for another harmonic
         self.chance = self.touch = None         # of the slur that comes, see `_chance`; (hop of the middle, share of the breath) of a valve that moves
         self.filter = np.zeros(1)
+        self.travel, self.speed, self.metal = None, 0.0, np.zeros(2)    # of a slide that the wheel moves: m of tube, share of its noise, filter of this noise
 
     # --- messages
     @property
@@ -334,6 +344,7 @@ class LivePlayer:
             self.sound.late = leant             # the same note again
         self._noises(was, drop, travel, glide if slurred else style.valve)
         self.held = row, note
+        self.travel = None                      # the wheel now starts from another place
         if note.articulation in FIXED:
             self._close(max(now + int(FIXED[note.articulation] * RATE), self._least(self.sound)), a.release)
         elif w.released:
@@ -347,6 +358,31 @@ class LivePlayer:
             sound = np.zeros(int((max(m.time for m in moves) + 0.05) * FS))
             self.player._valves(sound, moves, self.rng)
             self.extras.append((sound, 0))
+
+    # --- pitch wheel
+    def _wheel(self, row, layer, cents):
+        """For a bend, along time: cents of the tube, cents of the lips beyond it, dynamics lost, m of tube that the slide adds."""
+        i, slid = self.instrument, np.zeros_like(cents)
+        if i.kind == "slide":
+            whole, out = self.player._whole(row) * C / (2 * FS), i.slide(row)
+            slid = np.clip(cents, 1200 * np.log2(whole / (whole + i.slide_length - out)), 1200 * np.log2(whole / (whole - out)))
+        lips, harmonic = cents - slid, i.ways[row][1]
+        down, step = lips < 0, 1200 * np.log2((harmonic + 1) / harmonic)
+        off = np.clip(lips * np.where(down, OFF_DOWN, OFF_UP) * min(harmonic / 4, 1.0) ** 1.5, -MOST_DOWN * step, 0.0 if i.kind == "horn" else MOST_UP * step)
+        lost = np.where(down, SOFT_DOWN, SOFT_UP) * np.abs(lips) / 100 * np.clip(layer / 2, SOFT_LEAST, 1)
+        travel = whole * (2 ** (-slid / 1200) - 1) if i.kind == "slide" else slid
+        return cents - (PULL + PULL_LOW / harmonic) * off, off, np.minimum(lost, SOFT_MOST * np.maximum(layer, 0)), travel
+
+    def _breeze(self, travel):
+        """The noise of a slide that the wheel moves, for the block."""
+        n, before, self.travel = len(travel), self.travel, float(travel[-1])
+        speed = 0.0 if before is None else min(abs(self.travel - before) / 2 / (n / RATE) / FAST, 1.5)
+        old, self.speed = self.speed, speed
+        if not old and not speed:
+            return
+        noise, self.metal = lfilter([0.03, 0, -0.03], [1, -1.92, 0.94], self.rng.standard_normal(n * kernel.HOP), zi=self.metal)
+        level = 10 ** ((self.instrument.slide_noise_db + self.player.style.valve_noise_db) / 20) * 2e-5 / METAL
+        self.extras.append((level * np.linspace(old, speed, n * kernel.HOP) * noise, 0))
 
     # --- sound
     def run(self, hops):
@@ -430,7 +466,13 @@ class LivePlayer:
         self.phase = turns[-1] % 1.0
         self._ramp("brightness", n)
         wave = depth * np.sin(2 * np.pi * turns)
-        cents = self.tables.waver[look] + wave + 100 * self._ramp("bend", n)
+        cents, wheel = self.tables.waver[look] + wave, 100 * self._ramp("bend", n)
+        beyond = 0.0
+        if wheel.any():
+            moved, beyond, softer, travel = self._wheel(s.row, layer, wheel)
+            cents, layer = cents + moved, layer - softer
+            if i.kind == "slide":
+                self._breeze(travel)
         # A curve of pitch, at the start or at the end.
         bend, tubes, other, lost, helped, turning = 0.0, np.zeros((2, n)), np.zeros(n), 0.0, 0.0, False
         for curve, first in ([(s.approach, s.start)] if s.approach else []) + ([s.leave] if s.leave else []):
@@ -443,7 +485,7 @@ class LivePlayer:
         place = 0.0
         if s.note.mute == "plunger":
             place = self._ramp("hand", n) * (len(i.mutes["plunger"].openings) - 1)
-        pressure, own, opening, mass, delay = self.player._targets(s.row, layer - lost, cents, place, bend, tubes[0])
+        pressure, own, opening, mass, delay = self.player._targets(s.row, layer - lost, cents, place, bend, tubes[0], beyond)
         off = s.late * np.exp(-since / s.late_time) + self._leant(self.t + step) if s.late or self.lean else 0.0
         if np.any(off):
             delay, own = delay + off, own / (1 + off / self.player._whole(s.row))

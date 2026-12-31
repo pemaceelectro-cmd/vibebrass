@@ -172,6 +172,12 @@ private:
   void close(long long at, double release);
   Change change(int row, const Note& note) const;
   void begin();
+  /// The pitch wheel, port of `LivePlayer._wheel`: cents of the tube, cents of the lips beyond it, dynamics lost, m of tube that the slide adds.
+  struct Wheel {
+    double cents, off, lost, travel;
+  };
+  Wheel wheel(int row, double layer, double cents) const;
+  void breeze(double travel, int n);
   void moveNoises(int was, int now, double travel, double lasts);
   void addNoises(double* out, int n);
   void block(double* out, int n);
@@ -208,6 +214,8 @@ private:
   Controls c_{};
   double tone_ = 0.0, shelf_[3] = {1.0, 0.0, 0.0}, filter_ = 0.0;
   Noise noises_[6];
+  bool rides_ = false;                                 // the wheel moves the slide, which has travel_ m more of tube; share of its noise at the ends of the block, and its filter
+  double travel_ = 0.0, speed_[2] = {}, metal_[4] = {};
 };
 
 }  // namespace vibebrass

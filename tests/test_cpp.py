@@ -79,7 +79,7 @@ def script(instrument):
     t += 3000
     out += [(t, "off", before), (t + 1500, "control", "vibrato", 0.5), (t + 1500, "control", "automatic", 1.0), (t + 1500, "control", "rate", 0.8)]
     t += 1500
-    out += [(t, "control", "brightness", 0.9), (t, "bend", 0.7), (t, "on", middle, 64), (t + 3000, "bend", -0.5), (t + 3100, "control", "breath", 0.0),
+    out += [(t, "control", "brightness", 0.9), (t, "bend", 0.7), (t, "on", middle, 64), (t + 1500, "bend", 2.0), (t + 3000, "bend", -2.0), (t + 3100, "control", "breath", 0.0),
             (t + 4000, "control", "breath", 0.9), (t + 5000, "panic")]
     t += 6000
     out += [(t, "control", name, value) for name, value in (("vibrato", 0.0), ("automatic", 0.0), ("breath", 0.5))] + [(t, "bend", 0.0)]
@@ -117,6 +117,7 @@ def test_a_player_sounds_as_in_python(built, tmp_path, monkeypatch, name):
         monkeypatch.setattr(module, "_wander", lambda rng, n, hz: np.zeros(n))
         monkeypatch.setattr(module, "_chance", lambda rng: np.zeros(4))
     monkeypatch.setattr(performance.Player, "_valves", lambda *a, **k: None)
+    monkeypatch.setattr(live.LivePlayer, "_breeze", lambda *a: None)
     messages = script(instrument_file.read(path(name))[1])
     (tmp_path / "in").write_text("\n".join(" ".join(map(str, m)) for m in messages))
     built("play_performer", path(name), tmp_path / "in", tmp_path / "out", 0.5)
