@@ -117,11 +117,16 @@ A tenor with one thumb valve (F) and a bass with two (F, G flat, and D with both
 - **Attacks.** Time to 70 % of the level: 45 ms in the middle case, 107 ms at most (B flat 1).
 - **Glissando.** A note marked `glissando` slides to the next one, which must touch it, and arrives when that one starts. Both are played on one harmonic with the same valves, so
   an interval of more than six semitones is impossible, and some smaller ones are too, as on the real instrument. The first note is then slurred to the second, and
-  `Player.broken_glissandos` reports it. The level dips by 3.5 dB at most.
-- **Slurs.** When only the slide moves, it takes 60 ms and 90 ms more per metre of tube, while the breath eases: a short smear remains. Leaps have their own settings
-  (`SLIDE_LEAPS` in `performance/player.py`). In a slurred scale of two octaves nothing stands out by more than 3 dB, and holes stay under 30 ms. The low register is the
-  weak point: the level can stay 6 dB down for 0.08 s, and a few low notes swell by 4 to 7 dB when the slide shortens. When only a valve moves, the lips do not buzz and the lengths take 60 ms to
+  `Player.broken_glissandos` reports it. The way of the slide is a gesture of the arm (`Player._arm`): it starts early or late, is never quite even, and the breath gives
+  way a little, so that no two are alike. The lips follow 6 ms later upwards and 18 ms downwards, which changes the timbre on the way. These amounts are assumed. The level dips by 5 dB at most.
+- **Slurs.** `slide_path` follows the median pitch of about 400 pairs of joined notes in seven pieces played by real trombones (pitch annotations of the URMP dataset). When only the slide moves, it is heard leaving 90 ms before the
+  new note, crosses the middle very fast and arrives 55 ms after; both are longer for a long way. A light tongue takes 45 % of the breath in the middle: the level dips by about 5 dB. With a
+  smooth curve at an even level it was the portamento of a synthesizer. To another harmonic, the slide bends the end of the note before by up to a fifth of its way, and is not
+  quite there when the new one starts. Played live, the slide leaves when the key goes down: it takes 35 ms to the middle, and another harmonic speaks 18 ms after the key.
+  Leaps have their own settings (`SLIDE_LEAPS` in `performance/player.py`). The low register is the weak point: the level can stay 6 dB down for 0.08 s, and a few low notes
+  swell by 4 to 6 dB when the slide shortens. When only a valve moves, the lips do not buzz and the lengths take 60 ms to
   fade: faster, one pulse stood out by up to 9 dB.
+- **Pitch.** It wavers 2.2 times as much as with valves: 4 cents on a held note, against 4 to 6 on the real ones.
 - **Noise.** The slide makes a soft breeze that follows its speed, 34 dB at 1 m; the valves knock.
 - **Load.** About 4 % of a core for one player, without the room.
 

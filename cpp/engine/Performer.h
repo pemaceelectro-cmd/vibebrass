@@ -119,6 +119,8 @@ private:
     bool slurred = false, stopping = false;
     double frequency = 0, buzz = 0, buzzTime = 1, buzzRise = 1, buzzLead = 0, push = 0, weight = 0, ease = 0, easeBack = 1;
     double lips = 0;                                   // s, for them to change note
+    double out = 0, in = 0;                            // s before and after the middle of a slide that moves alone under a slur; 0: it does not
+    double late = 0;                                   // samples that the tube has too much at first: the slide is not there yet
     double before[4] = {};                             // pressure and lips of the note before a slur
     const Curve *approach = nullptr, *leave = nullptr;
     long long left = 0, stop = 0;                      // first hops of `leave` and of the release
@@ -130,6 +132,7 @@ private:
     bool on = false;
     long long start = 0;
     double fade = 0, glide = 0, old = 0;               // s; s for the length, 0 when it is there at once; samples
+    double out = 0, in = 0;                            // as in Sound: how the length glides
   };
   struct Leap {
     double buzz, ease, tube, lips, rise = 0.010, back = 0.040, louder = 0.25, lead = 0.0;
@@ -138,6 +141,8 @@ private:
     bool same, gliding, eased;
     Leap leap;
     double travel, glide;
+    bool alone = false;                                // the slide moves, on the same harmonic,
+    double out = 0, in = 0;                            // as in Sound
   };
   /// Valves that land, or a slide that travels.
   struct Noise {
@@ -149,6 +154,9 @@ private:
   Note noteOf(int pitch, double layer) const;
   bool maySlur(const Note& next) const;
   void ask(const Note& note, int row, bool slurred);
+  bool crosses(int row) const;
+  double leaning(int row, double share) const;
+  double leant(long long t) const;
   long long least() const;
   void release();
   void close(long long at, double release);
@@ -174,6 +182,9 @@ private:
   int slot_ = 0, route_[2] = {0, 0};
   double phase_ = 0.0, ungated_ = 0.0, strength_ = 1.0;
   bool sounds_ = false, asked_ = false;
+  bool leans_ = false;                                 // the slide leaves for another harmonic, since leanStart_, by lean_ samples
+  long long leanStart_ = 0;
+  double lean_ = 0.0;
   Sound sound_;
   Wanted wanted_;
   Shift shift_;

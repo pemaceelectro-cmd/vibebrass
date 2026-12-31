@@ -73,6 +73,10 @@ def script(instrument):
     for k, note in enumerate((low + 2, low + 4, middle, middle + 1, high - 3, high - 5, middle - 2)):
         out += [(t, "on", note, 90)] + [(t + 200, "off", before)] * bool(before) + [(t + 800, "control", "breath", 0.35 + 0.1 * k)]
         before, t = note, t + 1500
+    # Other keys before the slur has begun, then the first note again.
+    out += [(t, "on", middle, 90), (t + 50, "off", before), (t + 900, "on", middle + 2, 90), (t + 940, "on", middle + 5, 90), (t + 960, "off", middle + 5),
+            (t + 970, "off", middle + 2), (t + 1800, "off", middle)]
+    t += 3000
     out += [(t, "off", before), (t + 1500, "control", "vibrato", 0.5), (t + 1500, "control", "automatic", 1.0), (t + 1500, "control", "rate", 0.8)]
     t += 1500
     out += [(t, "control", "brightness", 0.9), (t, "bend", 0.7), (t, "on", middle, 64), (t + 3000, "bend", -0.5), (t + 3100, "control", "breath", 0.0),
