@@ -127,6 +127,22 @@ def test_slurs_do_not_click():
     assert max(over) < 2
 
 
+def test_slurs_are_those_of_a_real_player():
+    """Measured on two of them: the lips bend the end of the note before, a valve lets less sound through, and no two slurs are alike."""
+    def one(item):
+        seed, (a, b) = item
+        x = play(Note(0, 0.5, a, 2, "legato"), Note(0.5, 0.5, b, 2), style=Style(seed=seed, breath_noise=0, valve_noise_db=-200))
+        found = [cents(x, t, t + 0.02, a) for t in (0.4, 0.474)]
+        level = np.sqrt(np.convolve(x * x, np.ones(960) / 960, "same"))
+        return (found[1] - found[0]) * np.sign(b - a), 20 * np.log10(level[int(0.47 * FS):int(0.56 * FS)].min() / min(level[int(0.4 * FS)], level[int(0.8 * FS)]))
+    valve, leap = ((70, 68), (75, 77), (62, 60)), ((72, 65), (70, 77), (69, 64))
+    assert all(len({TRUMPET.ways[n - TRUMPET.lowest][1] for n in pair}) == 1 for pair in valve)
+    found = np.array(run(one, [(seed, pair) for pair in (*valve, *leap) for seed in range(8)])).reshape(6, 8, 2)
+    bends, dips = np.moveaxis(found, 2, 0)
+    assert np.median(bends[3:]) > 15 and np.median(bends[[0, 2]]) > 6
+    assert -10 < np.median(dips[:3]) < -4 and np.all(np.std(dips[:3], axis=1) > 0.8) and np.median(np.std(dips[3:], axis=1)) > 0.8
+
+
 def test_natural_intonation_and_fingering():
     assert [TRUMPET.fingering(p) for p in (52, 58, 65, 74, 82, 84)] == [(2, 6), (2, 0), (3, 0), (5, 0), (8, 0), (9, 0)]
     assert VALVES[TRUMPET.fingering(60)[1]] == (1, 3)

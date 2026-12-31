@@ -38,6 +38,8 @@ public:
   static const Life& none();                           // to compare with Python
   std::vector<float> waver, gusts, pace, strength, beat;         // cents; factor on the breath; on the rate of the vibrato; of a flutter tongue
 
+  bool plain = false;                                  // `none`: no variation at all
+
 private:
   explicit Life(bool plain);
 };
@@ -120,7 +122,8 @@ private:
     double frequency = 0, buzz = 0, buzzTime = 1, buzzRise = 1, buzzLead = 0, push = 0, weight = 0, ease = 0, easeBack = 1;
     double lips = 0;                                   // s, for them to change note
     double out = 0, in = 0;                            // s before and after the middle of a slide that moves alone under a slur; 0: it does not
-    double late = 0;                                   // samples that the tube has too much at first: the slide is not there yet
+    double late = 0;                                   // samples that the tube has too much at first: the slide is not there yet, or the lips start flat,
+    double lateTime = 0.014;                           // and s for it to go away
     double before[4] = {};                             // pressure and lips of the note before a slur
     const Curve *approach = nullptr, *leave = nullptr;
     long long left = 0, stop = 0;                      // first hops of `leave` and of the release
@@ -155,6 +158,13 @@ private:
   bool maySlur(const Note& next) const;
   void ask(const Note& note, int row, bool slurred);
   bool crosses(int row) const;
+  /// What the player does around the change of a slur with valves.
+  struct Bent {
+    double lean, flat, touch, pace, ease;              // samples; samples; share of the breath; factors
+  };
+  Bent bent(int row, const Note& note, bool same) const;
+  long long lead(const Note& note, int row);
+  void draw();
   double leaning(int row, double share) const;
   double leant(long long t) const;
   long long least() const;
@@ -182,9 +192,12 @@ private:
   int slot_ = 0, route_[2] = {0, 0};
   double phase_ = 0.0, ungated_ = 0.0, strength_ = 1.0;
   bool sounds_ = false, asked_ = false;
-  bool leans_ = false;                                 // the slide leaves for another harmonic, since leanStart_, by lean_ samples
+  bool leans_ = false;                                 // the slide leaves for another harmonic, or the lips for another note, since leanStart_, by lean_ samples
   long long leanStart_ = 0;
   double lean_ = 0.0;
+  bool drawn_ = false, touches_ = false;               // chance_ is that of the slur that comes; a valve that moves stops touch_ of the breath, around touchAt_
+  double chance_[4] = {}, touch_ = 0.0;
+  long long touchAt_ = 0;
   Sound sound_;
   Wanted wanted_;
   Shift shift_;
