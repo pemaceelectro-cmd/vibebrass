@@ -116,17 +116,35 @@ SLIDE_WAVER = 2.2                       # the pitch of a slide is held by the ar
 # A glissando is a gesture of the arm, never quite even, and the breath and the lips follow it, a little late.
 GLISS_UNEVEN, GLISS_SKEW, GLISS_BREATH, GLISS_EASE = 0.045, 0.25, 0.035, 0.08
 GLISS_LIPS = 0.006, 0.018               # s, upwards, where later lips would make the low notes swell, and downwards
-# Three valves under a slur, after some 1100 slurs of two real trumpet players (T-IPT dataset). The lips move before the valves do: they bend the end of the note
+# Valves under a slur, after some 1100 slurs of two real trumpet players (T-IPT dataset). The lips move before the valves do: they bend the end of the note
 # towards the next one, which starts a little flat. A valve on its way lets less through: the sound gives way, also when the lips keep their harmonic. And no two slurs
 # are alike. Without all this the pitch jumped from one even note to the other, always the same way, like the portamento of a synthesizer.
 VALVE_LEAN, VALVE_LEAN_PACE = 0.070, 0.016      # s: when the bend begins before the new note; it then grows by e in that time
-BEND_UP, BEND_DOWN, BEND_MOST = 0.20, 0.30, 100.0          # of the interval at the change; cents
-FLAT, FLAT_WIDE, FLAT_TIME = 12.0, 3.0, 0.028   # cents, and more per semitone; s
-VALVE_TOUCH, LEAP_TOUCH = 0.60, 0.12    # of the breath, when the lips keep their harmonic, and when they change
+FLAT_TIME = 0.028                       # s
+
+
+@dataclass(frozen=True)
+class Bends:
+    """How far the lips and the valves of an instrument go under a slur."""
+    up: float                           # share of the interval by which the note before is bent at the change,
+    down: float
+    most: float                         # and cents, at most
+    flat: float                         # cents by which the new note starts too low,
+    flat_wide: float                    # and more per semitone
+    valve: float                        # share of the breath that is stopped when the lips keep their harmonic,
+    leap: float                         # and when they change
+    into: float                         # s, before the middle of that
+    out: float                          # and after
+    careful: bool = True                # its notes stop easily: less of that in the lowest octave and for wide intervals, down to a fifth, and never more ease than usual
+
+
+# The horn after about 100 changes of note of real players (ChoraleBricks dataset) and the pitch of four pieces of URMP. For the tuba too few slurs of real players
+# were found: it is set like the horn, with less bend, and more time since its notes are low.
+BENDS = {"valved": Bends(0.20, 0.30, 100.0, 12.0, 3.0, 0.60, 0.12, 0.009, 0.012, False), "horn": Bends(0.25, 0.12, 45.0, 10.0, 2.0, 0.50, 0.12, 0.011, 0.015),
+         "tuba": Bends(0.20, 0.20, 40.0, 8.0, 1.0, 0.65, 0.04, 0.020, 0.028)}
 MUTED_TOUCH, MOST_TOUCH, MOST_EASED = 0.8, 0.75, 1.3        # factor with a mute, which makes the low notes weaker; at most, so that they do not stop
-VALVE_IN, VALVE_OUT = 0.009, 0.012      # s
 STEADY_BEND = 0.6                       # factor on the bend upwards when the lips keep their harmonic
-BEND_SPREAD, TOUCH_SPREAD, PACE_SPREAD, EASE_SPREAD = 0.45, 0.16, 0.25, 0.35       # from one slur to the next
+BEND_SPREAD, TOUCH_SPREAD, PACE_SPREAD, CAREFUL_SPREAD, EASE_SPREAD = 0.45, 0.16, 0.25, 0.08, 0.35       # from one slur to the next
 LEAPS = {"valved": VALVED_LEAPS, "slide": SLIDE_LEAPS, "horn": HORN_LEAPS, "tuba": TUBA_LEAPS}
 
 
@@ -572,11 +590,13 @@ class Player:
 
     def _bent(self, note, before, same, chance):
         """`Bent` for a slur from one note to another. chance: from `_chance`, times the life of the player."""
-        way = note.pitch - before.pitch
-        lean = np.clip(100 * way * (BEND_DOWN if way < 0 else BEND_UP * STEADY_BEND if same else BEND_UP) * np.exp(BEND_SPREAD * chance[0]), -BEND_MOST, BEND_MOST)
-        return Bent(float(lean), float((FLAT + FLAT_WIDE * min(abs(way), 7)) * max(1 + BEND_SPREAD * chance[1], 0.0)),
-                    float(np.clip((VALVE_TOUCH if same else LEAP_TOUCH) + TOUCH_SPREAD * chance[2], 0.0, MOST_TOUCH) * (MUTED_TOUCH if note.mute else 1.0)),
-                    float(np.exp(PACE_SPREAD * chance[3])), float(min(np.exp(EASE_SPREAD * chance[2]), MOST_EASED)))
+        way, b = note.pitch - before.pitch, BENDS[self.instrument.kind]
+        lean = np.clip(100 * way * (b.down if way < 0 else b.up * STEADY_BEND if same else b.up) * np.exp(BEND_SPREAD * chance[0]), -b.most, b.most)
+        firm = float(np.clip(min((min(note.pitch, before.pitch) - self.instrument.lowest) / 12, (10 - abs(way)) / 7), 0.2, 1.0)) if b.careful else 1.0
+        return Bent(float(lean), float((b.flat + b.flat_wide * min(abs(way), 7)) * max(1 + BEND_SPREAD * chance[1], 0.0)),
+                    float(np.clip((b.valve if same else b.leap) + TOUCH_SPREAD * chance[2], 0.0, MOST_TOUCH) * (MUTED_TOUCH if note.mute else 1.0) * firm),
+                    float(np.exp((CAREFUL_SPREAD if b.careful else PACE_SPREAD) * chance[3])),
+                    float(min(np.exp(EASE_SPREAD * chance[2]), 1.0 if b.careful else MOST_EASED)))
 
     def _whole(self, row):
         """Samples of the round trip of a way, which its harmonic divides."""
@@ -648,7 +668,7 @@ class Player:
             drop = i.ways[ways[k]][2]
             same, leap, gliding, eased, travel, glide = change
             bent = None
-            if s.slurred and i.kind == "valved":
+            if s.slurred and i.kind in BENDS:
                 bent = self._bent(s.note, line[k - 1].note, same, style.life * _chance(np.random.default_rng((style.seed, k, 9))))
                 glide, leap = glide * bent.pace, replace(leap, ease=min(leap.ease * bent.ease, 0.8))
                 lasts = min(VALVE_LEAN, 0.5 * (s.start - line[k - 1].start))
@@ -658,7 +678,7 @@ class Player:
                 c[kernel.LIP_FREQUENCY, early] *= 2 ** (x / 1200)
                 flat = bent.flat * np.exp(-(t[here] - s.start) / FLAT_TIME)
                 delay, own = delay + self._whole(ways[k]) * (2 ** (flat / 1200) - 1), own * 2 ** (-flat / 1200)
-                arm[early] *= light_tongue(t[early] - s.start - 0.5 * (glide if same else leap.tube), bent.touch, VALVE_IN, VALVE_OUT)
+                arm[early] *= light_tongue(t[early] - s.start - 0.5 * (glide if same else leap.tube), bent.touch, BENDS[i.kind].into, BENDS[i.kind].out)
             if slid[k] and not eased:
                 glide = s.start - t[first]
                 gone = (t[here] - t[first]) / glide

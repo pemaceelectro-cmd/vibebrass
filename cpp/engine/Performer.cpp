@@ -19,10 +19,16 @@ constexpr double kSlur = 0.020, kSlurEase = 0.2, kValve = 0.020, kGlide = 0.030,
 constexpr double kSlideOut = 0.035, kSlideIn = 0.055, kFarSlide = 0.4, kFarPace = 1.2, kSteep = 2.8;
 constexpr double kTouchShare = 0.45, kTouchIn = 0.016, kTouchOut = 0.026, kTouchAhead = 0.018;
 // Valves under a slur.
-constexpr double kBendUp = 0.20, kBendDown = 0.30, kBendMost = 100.0, kSteadyBend = 0.6, kFlat = 12.0, kFlatWide = 3.0, kFlatTime = 0.028;
-constexpr double kValveTouch = 0.60, kLeapTouch = 0.12, kValveIn = 0.009, kValveOut = 0.012, kTouchLasts = 0.040;
+struct Bends {
+  double up, down, most, flat, flatWide, valve, leap, into, out;
+  bool careful;
+};
+constexpr Bends kValvedBends = {0.20, 0.30, 100.0, 12.0, 3.0, 0.60, 0.12, 0.009, 0.012, false}, kHornBends = {0.25, 0.12, 45.0, 10.0, 2.0, 0.50, 0.12, 0.011, 0.015, true},
+                kTubaBends = {0.20, 0.20, 40.0, 8.0, 1.0, 0.65, 0.04, 0.020, 0.028, true};
+const Bends& bendsOf(Kind kind) { return kind == Kind::Horn ? kHornBends : kind == Kind::Tuba ? kTubaBends : kValvedBends; }
+constexpr double kSteadyBend = 0.6, kFlatTime = 0.028, kTouchLasts = 0.040;
 constexpr double kMutedTouch = 0.8, kMostTouch = 0.75, kMostEased = 1.3;
-constexpr double kBendSpread = 0.45, kTouchSpread = 0.16, kPaceSpread = 0.25, kEaseSpread = 0.35;
+constexpr double kBendSpread = 0.45, kTouchSpread = 0.16, kPaceSpread = 0.25, kCarefulSpread = 0.08, kEaseSpread = 0.35;
 constexpr double kLeanShare = 0.22, kLeanMost = 0.15, kLeanTime = 0.018, kLateShare = 0.08, kLateTime = 0.014, kSlideWaver = 2.2;
 // Round robin, standard deviations of a full one: loudness (dynamics), pitch (cents); shares of the push and of the buzz of the lips, of the time of
 // the tongue, of the length of a staccato. Assumed.
@@ -176,7 +182,7 @@ long long Performer::lead(const Note& note, int row) {
   const long long at = t_ + static_cast<long long>(kLeanTime * kHopRate);
   if (crosses(row)) {
     if (!leans_) leans_ = true, leanStart_ = t_, lean_ = leaning(row, kLeanShare);
-  } else if (instrument_->kind == Kind::Valved && row != sound_.row) {
+  } else if (instrument_->kind != Kind::Slide && row != sound_.row) {
     if (!leans_) {
       draw();
       const Change x = change(row, note);
@@ -195,12 +201,14 @@ void Performer::draw() {
 }
 Performer::Bent Performer::bent(int row, const Note& note, bool same) const {
   const Instrument& i = *instrument_;
+  const Bends& b = bendsOf(i.kind);
   const int way = note.pitch - sound_.note.pitch;
   const auto samples = [&i](int of, double cents) { return i.harmonic(of) * kEngineRate / i.frequency(of, 0.0) * (std::exp2(cents / 1200) - 1); };
-  const double lean = within(100 * way * (way < 0 ? kBendDown : same ? kBendUp * kSteadyBend : kBendUp) * std::exp(kBendSpread * chance_[0]), -kBendMost, kBendMost);
-  const double flat = (kFlat + kFlatWide * std::min(std::abs(way), 7)) * std::max(1 + kBendSpread * chance_[1], 0.0);
-  return {samples(sound_.row, -lean), samples(row, flat), within((same ? kValveTouch : kLeapTouch) + kTouchSpread * chance_[2], 0.0, kMostTouch) * (note.mute == Mute::Open ? 1.0 : kMutedTouch),
-          std::exp(kPaceSpread * chance_[3]), std::min(std::exp(kEaseSpread * chance_[2]), kMostEased)};
+  const double lean = within(100 * way * (way < 0 ? b.down : same ? b.up * kSteadyBend : b.up) * std::exp(kBendSpread * chance_[0]), -b.most, b.most);
+  const double flat = (b.flat + b.flatWide * std::min(std::abs(way), 7)) * std::max(1 + kBendSpread * chance_[1], 0.0);
+  const double firm = b.careful ? within(std::min((std::min(note.pitch, sound_.note.pitch) - i.lowest) / 12.0, (10 - std::abs(way)) / 7.0), 0.2, 1.0) : 1.0;
+  return {samples(sound_.row, -lean), samples(row, flat), within((same ? b.valve : b.leap) + kTouchSpread * chance_[2], 0.0, kMostTouch) * (note.mute == Mute::Open || note.mute == Mute::Stopped ? 1.0 : kMutedTouch) * firm,
+          std::exp((b.careful ? kCarefulSpread : kPaceSpread) * chance_[3]), std::min(std::exp(kEaseSpread * chance_[2]), b.careful ? 1.0 : kMostEased)};
 }
 /// Whether the slide moves, and to another harmonic.
 bool Performer::crosses(int row) const {
@@ -231,7 +239,7 @@ void Performer::noteOff(int pitch) {
     const Note note = noteOf(keys_[static_cast<std::size_t>(down_ - 1)], sound_.note.layer);
     const int row = instrument_->row(note.pitch, mute_);
     if (row >= 0 && !sound_.stopping && maySlur(note)) {
-      wanted_ = {note, row, true, false, instrument_->kind == Kind::Valved ? lead(note, row) : t_};
+      wanted_ = {note, row, true, false, instrument_->kind != Kind::Slide ? lead(note, row) : t_};
       asked_ = true;
       return;
     }
@@ -337,7 +345,7 @@ void Performer::begin() {
   const double gained = leant(t_);
   Sound s;
   if (slurred && crosses(w.row)) s.late = -leaning(w.row, kLateShare);
-  if (slurred && i.kind == Kind::Valved && w.row != sound_.row) {
+  if (slurred && !slides && w.row != sound_.row) {
     if (!drawn_) draw();
     const Bent b = bent(w.row, w.note, x.same);
     x.glide *= b.pace, x.leap.ease = std::min(x.leap.ease * b.ease, 0.8);
@@ -623,7 +631,7 @@ void Performer::controls(int n) {
       gate = 1 - s.ease * std::min(since / kEaseTime, 1.0) * std::exp(-std::max(since - kEaseTime, 0.0) / s.easeBack);
       if (s.out > 0.0) gate *= lightTongue(since - s.out + kTouchAhead);
     } else c[kBuzz][j + 1] = 0.0, gate = smooth(since / (a.attack * s.attack)) * (1 + s.weight * (1 - 0.1 * s.note.layer) + s.push * (1 - 0.15 * s.note.layer) * std::exp(-since / kPushTime));
-    if (touches_) gate *= lightTongue(static_cast<double>(t - touchAt_) / kHopRate, touch_, kValveIn, kValveOut);
+    if (touches_) gate *= lightTongue(static_cast<double>(t - touchAt_) / kHopRate, touch_, bendsOf(i.kind).into, bendsOf(i.kind).out);
     if (s.stopping) gate *= 1 - smooth(static_cast<double>(t - s.stop) / kHopRate / s.release);
     if (s.note.articulation == Articulation::Flutter) {
       const auto k = static_cast<std::size_t>((t - s.start + offset_) % Life::kSize);
