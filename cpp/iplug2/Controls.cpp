@@ -250,7 +250,8 @@ Button::Button(const IRECT& bounds, const char* label, const char* help, std::fu
 }
 
 void Button::Draw(IGraphics& g) {
-  g.FillRoundRect(strong_ ? (mMouseIsOver ? theme::kText : theme::kAccent) : (mMouseIsOver ? theme::kEdge : theme::kPanel), mRECT, kRound);
+  g.FillRoundRect(strong_ ? (mMouseIsOver ? theme::kText : theme::kAccent) : (mMouseIsOver ? theme::kEdge : theme::kField), mRECT, kRound);
+  if (!strong_) g.DrawRoundRect(theme::kEdge, mRECT.GetPadded(-0.5f), kRound);
   g.DrawText(theme::Text(strong_ ? theme::kDark : theme::kText, EAlign::Center), label_.c_str(), mRECT);
 }
 

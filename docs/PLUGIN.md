@@ -3,6 +3,8 @@
 VibeBrass in a host: VST3, CLAP, and a standalone application, for Windows. Up to eight musicians, each with an instrument exported from the Play tab ([instrument file](INSTRUMENT_FILE.md)), in a room.
 It needs neither Python nor the presets, and the Python program never uses its engine.
 
+![The window, with eight brass players](images/plugin.png)
+
 ## Use
 
 1. Run the installer. It brings the plug-ins, the application and the five instruments of VibeBrass.
@@ -53,7 +55,7 @@ Not in the plug-in: scores, several outputs, MPE, aftertouch, spot microphones.
 
 ## Build
 
-GitHub builds the plug-in and the installer at each change of the C++ side (`.github/workflows/plugin.yml`): the installer is the artifact `VibeBrass-installer` of the run, and `window` holds pictures of the window.
+GitHub builds the plug-in and the installer at each change of the C++ side (`.github/workflows/plugin.yml`): the installer is the artifact `VibeBrass-installer` of the run, and the installer is also kept in the draft release `plugin-build`. That machine has no sound card, so the application is only started there. The window was looked at on Linux, where iPlug2 also draws it.
 
 By hand, with Visual Studio 2026, CMake 4.2 or newer and Inno Setup 6, from the root of the repository. iPlug2 with its SDKs and the ASIO SDK of Steinberg go to `dependencies`, which is never committed:
 
