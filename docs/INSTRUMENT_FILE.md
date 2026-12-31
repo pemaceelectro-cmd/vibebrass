@@ -44,3 +44,9 @@ of thumb valves; on a horn, 7 for the B flat side, 7 for the F side, and these 7
 | `notes/slide` [note], `notes/beyond` [note], `air/valves` [valves, 2] | Only with a slide: m of tube given by the slide; what of it the delay of its "valves" does not hold; which thumb valves are down |
 | `notes/stopped` [note] | Only on a horn: 1 if the hand stops the note |
 | `notes/fingering` [note, 2], `notes/frequency` [note, 2] | Harmonic and valves; Hz, natural and equal temperament |
+| `play/…` | What the plug-in, which does not read the preset, needs besides. Python does not read it |
+| `play/lips` [7] | Share of the note at which the lips resonate, soft and loud; mass by area; tension; quality; width; slope of the mass |
+| `play/brassiness`, `play/breath_noise`, `play/valve_noise_db`, `play/slide_noise_db` | As in the preset |
+| `play/loudest_db`, `play/unaided` | dB at 1 m, ff; share of the rise that is left once the tongue helps |
+| `play/routes` ["valves"], `play/pressed` ["valves"], `play/side`, `play/slide_length` | m of tube added; valves that are down, one bit each; how many "valves" on one side of a horn; m of the whole slide |
+| `play/radius` [mute] | m, of what the sound comes out of |

@@ -37,7 +37,18 @@ def entries(doc, instrument, calibration):
         out["notes/slide"] = np.array([instrument.slide(r) for r in rows])
         out["notes/beyond"] = np.array([instrument.beyond(r) for r in rows])
         out["air/valves"] = np.array([[v in instrument.pressed(r) for v in (1, 2)] for r in range(len(instrument.routes))]).astype(int)
-    return out
+    return out | playing(instrument)
+
+
+def playing(instrument):
+    """What the plug-in, which does not read the preset, needs besides the tables."""
+    i, lips = instrument, instrument.lips
+    return {"play/lips": np.array([lips.ratio_soft, lips.ratio_loud, lips.mass, lips.tension, lips.quality, lips.width, lips.mass_slope]),
+            "play/brassiness": float(i.brassiness), "play/breath_noise": float(i.breath_noise), "play/valve_noise_db": float(i.valve_noise_db),
+            "play/slide_noise_db": float(getattr(i, "slide_noise_db", 0.0)), "play/unaided": float(i.unaided), "play/loudest_db": float(i.levels_db[-1]),
+            "play/routes": np.array(i.bare_routes, float), "play/side": len(i.valve_lengths), "play/slide_length": float(getattr(i, "slide_length", 0.0)),
+            "play/pressed": np.array([sum(1 << v for v in i.pressed(r)) for r in range(len(i.bare_routes))]),
+            "play/radius": np.array([i.source_radius(m) if not m or m in i.mutes else 0.0 for m in ("", *MUTE_NAMES)], float)}
 
 
 def write(path, doc, instrument, calibration):

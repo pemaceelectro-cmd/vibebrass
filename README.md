@@ -5,7 +5,9 @@ Brass instruments computed, not sampled: lips, mouthpiece, tube and bell, simula
 This is the reference engine, in Python with Numba. **So far it plays a trumpet in B flat, a tenor trombone and a bass
 trombone, with the glissando of their slide, a double horn, open or stopped by hand,
 and a contrabass tuba in B flat, with their mutes: straight, cup, harmon and plunger. Notes can be scooped, ripped,
-fall or rise at their end, and flutter. Up to eight of these players make an ensemble, in a line, a square, an arc or two rows.** An editor shows and changes all of it, and plays it live. MusicXML scores are played by up to eight musicians, to WAV files. The plug-in comes next.
+fall or rise at their end, and flutter. Up to eight of these players make an ensemble, in a line, a square, an arc or two rows.** An editor shows and changes all of it, and plays it live. MusicXML scores are played by up to eight musicians, to WAV files.
+
+**[The plug-in](docs/PLUGIN.md)**, for Windows (VST3, CLAP, standalone), plays up to eight of these musicians live in a room, from exported instruments. Its engine is in C++; the Python program does not use it.
 
 ![The instrument editor, with the bore of a trumpet, its resonances and its intonation](docs/images/editor_instrument.png)
 
@@ -84,6 +86,7 @@ Tests: `python -m pytest tests`; those of the editor need a display (`xvfb-run` 
 ## Documentation
 
 - [The editor](docs/EDITOR.md)
+- [The plug-in](docs/PLUGIN.md)
 - [How it works, what was measured, what is missing](docs/ALGORITHMS.md)
 - [Instrument file](docs/INSTRUMENT_FILE.md)
 

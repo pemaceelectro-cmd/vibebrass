@@ -266,6 +266,6 @@ Two lengths of tube that fade into each other cannot be joined by a third: a fas
 
 - Pedal notes of the trombones.
 
-- The harmon with its stem, growl, the plug-in. An ensemble played live.
+- The harmon with its stem, growl. An ensemble played live in the editor: [the plug-in](PLUGIN.md) does it.
 - The noise of the breath taken between phrases.
 - An ear: brightness, attacks, noises and levels have to be judged by listening.
