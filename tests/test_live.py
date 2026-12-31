@@ -226,6 +226,22 @@ def test_short_and_bent_notes(kits):
     assert abs(pitch(x, 0.5, 0.75, f)) < 20 and level(x, 0.85, 0.95) > 70 and not player.sounding
 
 
+@pytest.mark.parametrize("id_, note, semitones, least", [
+    ("trumpet_bb", 62, -2, 3.0), ("trumpet_bb", 74, 2, 3.0), ("horn_double", 60, -2, 3.0), ("horn_double", 68, 2, 3.0), ("tuba_bb", 41, -2, 3.0),
+    ("trombone_tenor", 58, -2, None), ("trombone_tenor", 58, 2, 3.0), ("trombone_tenor", 56, 2, None), ("trombone_tenor", 36, -2, 1.5)])
+def test_the_wheel_moves_the_slide_or_else_the_lips(kits, id_, note, semitones, least):
+    """Bent by the lips, a note is softer, by `least` dB or more. The slide does not go further than it can."""
+    kit, _ = kits[id_]
+    f = kit.instrument.frequency(note)
+    x, player = live(kits[id_], [(0, "note_on", note, 80), (0.8, "bend", semitones)], 1.6)
+    heard = pitch(x, 1.2, 1.55, f * 2 ** (semitones / 12)) - pitch(x, 0.45, 0.75, f)
+    assert abs(heard) < 25
+    softer = level(x, 0.45, 0.75) - level(x, 1.2, 1.55)
+    assert abs(softer) < 2 if least is None else least < softer < 11
+    if kit.kind == "slide":
+        assert -1e-9 <= kit.instrument.slide(player.held[0]) + player.travel <= kit.instrument.slide_length + 1e-9
+
+
 def test_mutes_and_notes_out_of_reach(kits):
     trumpet, horn = kits["trumpet_bb"], kits["horn_double"]
     open_, muted = (live(trumpet, [(0, "bell", b), (0, "note_on", 67, 90)], 1.2)[0] for b in ("open", "straight"))

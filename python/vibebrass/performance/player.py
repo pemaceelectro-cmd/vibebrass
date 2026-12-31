@@ -490,15 +490,16 @@ class Player:
         strength = np.clip(style.flutter_depth * depth * (1 + 0.15 * _wander(rng, len(t), 12.0)), 0, 0.95) * _smooth((t - t[:1]) / FLUTTER_TIME)
         return (1 + FLUTTER_PUSH * strength) * (1 - strength * (0.5 - 0.5 * np.cos(2 * np.pi * turns)) ** 1.5)
 
-    def _targets(self, row, layer, cents, place=0.0, bend=0.0, tube=0.0):
+    def _targets(self, row, layer, cents, place=0.0, bend=0.0, tube=0.0, beyond=0.0):
         """Rows of the kernel for a way of playing a note, along time. place: of the plunger, from that of the way to the last one.
-        bend: semitones, of the lips; tube: samples that go with them."""
+        bend: semitones, of the lips; tube: samples that go with them.
+        beyond: cents by which the lips are off the tube."""
         i, c = self.instrument, self.calibration
         if np.any(place):
             size, last = len(i.routes) // len(i.fittings), int(np.max(np.ceil(place)))
             rows = [i.muted_row(i.bare(row)[0], "plunger", opening) for opening in i.mutes["plunger"].openings[:last + 1]]
             assert i.ways[rows[-1]][2] - i.ways[row][2] == last * size
-            every = [self._targets(r, layer, cents, 0.0, bend, tube) for r in rows]
+            every = [self._targets(r, layer, cents, 0.0, bend, tube, beyond) for r in rows]
             share = [np.clip(1 - np.abs(place - k), 0, 1) for k in range(last + 1)]
             return tuple(sum(w * np.asarray(one[k]) for w, one in zip(share, every)) for k in range(len(every[0])))
         pitch = i.ways[row][0]
@@ -506,7 +507,7 @@ class Player:
         pressure = np.exp(self._table(np.log(c.pressure[row:row + 1]), 0, loud)) * np.clip(1 + layer, 0, 1)    # below pp, down to nothing
         shift = 2 ** (cents / 1200)
         f = i.frequency(pitch, self.style.equal, row) * shift
-        own, opening, mass = i.lips.settings(f, np.maximum(pressure, 200.0), loud, c.lift[row])
+        own, opening, mass = i.lips.settings(f * 2 ** (beyond / 1200), np.maximum(pressure, 200.0), loud, c.lift[row])
         trim = self._table(c.trim, row, loud)
         natural = i.frequency(pitch, 0.0, row)
         # The way of the sound is that of the calibrated note, shorter by the change of pitch.

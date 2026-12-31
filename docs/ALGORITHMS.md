@@ -292,6 +292,12 @@ A change of one mute leaves the open notes and the other mutes as they are. The 
   The deepest are 13 to 22 dB, in both.
 
 It departs from it where the future is missing: the tongue stops a note for 15 ms before the next one, a staccato lasts 0.13 s and a staccatissimo 0.07 s or the time to speak, and a release begins with the key.
+**Pitch wheel** (`LivePlayer._wheel`). A trombone moves its slide, at one level, with its breeze, and stops where the slide does: nothing above the first position, nothing below the seventh. What is
+left, and all of it on the other instruments, is done by the lips. It follows about 65 downward bends of two trumpeters (T-IPT dataset, Zenodo 23370722), whose
+notes lose 3 to 5 dB at 100 cents and 6 to 8 dB at 200, all harmonics by about as much; the model loses 3 and 5 to 7 dB, but 1 to 3 dB on the two lowest notes of the trombones. Real lips bend a trombone by about a tone down and half a semitone up (Boutin, Smith and Wolfe, on one B flat);
+here they also reach two semitones up, so that the wheel stays right, within 15 cents. In the model, lips that leave the resonance pull the note by a quarter of their way only and make it brighter: the tube gives the rest, and the
+dynamics go down. The upward side, and the horn and the tuba, follow the trumpet by assumption.
+
 Two lengths of tube that fade into each other cannot be joined by a third: a faster note waits for the end of the fade, 60 ms at most. With blocks of 256 samples at 48 kHz, the load is 10 to 20 % of a core, and 25 to 38 % for the tuba.
 
 ## Missing
