@@ -120,6 +120,33 @@ def test_a_glissando_slides_without_a_hole_or_a_step(name):
     assert back.min() > -6 and most.max() < 150         # always the same way, by less than its fastest in 50 ms
 
 
+def test_a_slur_of_the_slide_is_that_of_a_real_one():
+    """Measured on real trombones: the slide is heard leaving the note before, crosses the middle fast, and the breath gives way there."""
+    p = player("tenor")
+    for a, b in ((58, 56), (55, 58), (65, 63)):
+        x, f = p.render([Note(0, 0.6, a, 2, "legato"), Note(0.6, 0.6, b, 2)])[0], p.instrument.frequency(a)
+        way = np.array([cents(x, t - 0.015, t + 0.015, f, 0.5) for t in (0.45, 0.56, 0.68)]) / (100 * (b - a))
+        assert abs(way[0]) < 0.05 and 0.08 < way[1] < 0.45 and way[2] > 0.9
+        loud = 20 * np.log10(level(x)[int(0.4 * FS):int(0.8 * FS)])
+        assert 3 < min(loud[0], loud[-1]) - loud.min() < 9
+
+
+def test_the_slide_leaves_before_another_harmonic_speaks():
+    p = player("tenor")                 # F3 in first position, G3 in fourth: the F falls a little before the G
+    x = p.render([Note(0, 0.6, 53, 2, "legato"), Note(0.6, 0.6, 55, 2)])[0]
+    assert -90 < cents(x, 0.575, 0.605, p.instrument.frequency(53), 0.5) < -15
+    assert abs(cents(x, 0.9, 1.1, p.instrument.frequency(55))) < 5
+
+
+def test_no_two_glissandos_are_alike():
+    notes = [Note(0, 1.0, 53, 2, "glissando"), Note(1.0, 0.7, 58, 2)]
+    ways = []
+    for seed in (1, 2, 3, 4):
+        x = Player(TENOR, FILES["tenor"][2], Style(seed=seed)).render(notes)[0]
+        ways.append([cents(x, t - 0.03, t + 0.03, TENOR.frequency(53), 0.5) for t in np.arange(0.4, 0.95, 0.05)])
+    assert 25 < np.max(np.ptp(ways, axis=0)) < 200 and np.min(np.diff(ways, axis=1)) > -10
+
+
 def test_a_glissando_stays_on_one_harmonic_and_the_impossible_is_reported():
     p = player("tenor")
     whole = [Note(0, 1, 40, 2, "glissando"), Note(1, 1, 46)]                     # seventh to first position

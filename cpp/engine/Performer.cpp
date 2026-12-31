@@ -14,7 +14,11 @@ constexpr double kPushTime = 0.05, kEaseTime = 0.005, kEaseBack = 0.040, kBuzzTi
 constexpr double kHelped = 0.1, kFast = 2.0;
 constexpr double kVibratoHz = 5.2;
 constexpr double kFlutterHz = 25.0, kFlutterDepth = 0.85, kFlutterPush = 0.35, kFlutterTime = 0.08;
-constexpr double kSlur = 0.020, kSlurEase = 0.2, kValve = 0.020, kGlide = 0.030, kSlideTime = 0.060, kSlidePace = 0.090;
+constexpr double kSlur = 0.020, kSlurEase = 0.2, kValve = 0.020, kGlide = 0.030, kThumbTime = 0.060, kThumbPace = 0.090;
+// A slide under a slur.
+constexpr double kSlideOut = 0.035, kSlideIn = 0.055, kFarSlide = 0.4, kFarPace = 1.2, kSteep = 2.8;
+constexpr double kTouchShare = 0.45, kTouchIn = 0.016, kTouchOut = 0.026, kTouchAhead = 0.018;
+constexpr double kLeanShare = 0.22, kLeanMost = 0.15, kLeanTime = 0.018, kLateShare = 0.08, kLateTime = 0.014, kSlideWaver = 2.2;
 // Round robin, standard deviations of a full one: loudness (dynamics), pitch (cents); shares of the push and of the buzz of the lips, of the time of
 // the tongue, of the length of a staccato. Assumed.
 constexpr double kLoudSpread = 0.14, kPitchSpread = 2.5, kUrgeSpread = 0.15, kTongueSpread = 0.25, kLengthSpread = 0.08;
@@ -36,6 +40,19 @@ bool slurs(Articulation x) {
 }
 double smoothing(Control x) { return x == Control::Breath ? 0.012 : x == Control::Hand ? 0.03 : 0.02; }
 double layerOf(double breath) { return kLayers * breath - 1; }
+
+/// Share of its way that the slide has made, t s after the middle. It leaves `out` s before, and is there `in` s after.
+double slidePath(double t, double out, double in) {
+  static const double edge = 1 / (1 + std::exp(kSteep));
+  const auto rise = [](double x) { return (1 / (1 + std::exp(-x)) - edge) / (0.5 - edge); };
+  return t < 0 ? 0.5 * rise(kSteep * std::max(t / out, -1.0)) : 1 - 0.5 * rise(-kSteep * std::min(t / in, 1.0));
+}
+/// What a light tongue lets through of the breath, t s after the middle of a slide.
+double lightTongue(double t) {
+  t += kTouchAhead;
+  const double x = t / (t < 0 ? kTouchIn : kTouchOut);
+  return 1 - kTouchShare * std::exp(-x * x);
+}
 
 /// Slow noise of variance 1.
 std::vector<double> wander(Dice& dice, double hz, bool plain) {
@@ -101,7 +118,7 @@ void Performer::reset() {
   c_ = Controls();
   filter_ = phase_ = ungated_ = 0.0;
   quiet_ = static_cast<long long>(kAsleep * kHopRate) + 1;
-  sounds_ = asked_ = shift_.on = false;
+  sounds_ = asked_ = shift_.on = leans_ = false;
   held_ = -1, down_ = slot_ = 0;
   route_[0] = route_[1] = 0;
   std::fill(std::begin(noises_), std::end(noises_), Noise());
@@ -145,9 +162,27 @@ void Performer::ask(const Note& note, int row, bool slurred) {
       close(at, kClosing);
       at += static_cast<long long>((note.approaches() ? kTongueBend : kTongue) * kHopRate);
     }
+  } else if (sounds_ && crosses(row)) {
+    if (!leans_) leans_ = true, leanStart_ = at, lean_ = leaning(row, kLeanShare);
+    at += static_cast<long long>(kLeanTime * kHopRate);
   }
   wanted_ = {note, row, slurred, false, at};
   asked_ = true;
+}
+
+/// Whether the slide moves, and to another harmonic.
+bool Performer::crosses(int row) const {
+  const Instrument& i = *instrument_;
+  return i.kind == Kind::Slide && i.harmonic(row) != i.harmonic(sound_.row) && i.slide(row) != i.slide(sound_.row);
+}
+/// Samples, of a share of the way of the slide to another note.
+double Performer::leaning(int row, double share) const {
+  const double samples = 2 * kEngineRate / kSoundSpeed;
+  return within(share * (instrument_->slide(row) - instrument_->slide(sound_.row)) * samples, -kLeanMost * samples, kLeanMost * samples);
+}
+/// Samples that the tube has gained at this hop because the slide leaves.
+double Performer::leant(long long t) const {
+  return leans_ ? lean_ * std::pow(within(static_cast<double>(t - leanStart_) / kHopRate / kLeanTime, 0, 1), 1.5) : 0.0;
 }
 
 void Performer::noteOff(int pitch) {
@@ -226,7 +261,7 @@ Performer::Change Performer::change(int row, const Note& note) const {
                                   {1.2, 0.6, 0.060, 0.020, 0.005, 0.040, 0.25, -0.25}, {0.0, 0.34, 0.073, 0.041, 0.004, 0.054}};
   const Instrument& i = *instrument_;
   const bool slides = i.kind == Kind::Slide, isHorn = i.kind == Kind::Horn;
-  Change out{false, false, false, {0.0, kSlurEase, kValve, kSlur}, 0.0, slides ? kSlideTime : kGlide};
+  Change out{false, false, false, {0.0, kSlurEase, kValve, kSlur}, 0.0, kGlide};
   if (held_ < 0) return out;
   const int harmonic = i.harmonic(row), drop = i.route(row), before = i.harmonic(held_), was = i.route(held_);
   const bool rises = note.pitch > heldNote_.pitch, closed = i.stopped(drop), wasClosed = i.stopped(was);
@@ -251,7 +286,10 @@ Performer::Change Performer::change(int row, const Note& note) const {
     out.leap = leaps[which];
   }
   if (slides) out.travel = std::abs(i.slide(row) - i.slide(held_));
-  out.glide = out.eased ? out.leap.tube : slides ? kSlideTime + kSlidePace * out.travel : kGlide;
+  out.alone = slides && harmonic == before && i.pressed(drop) == i.pressed(was) && out.travel > 0.0;
+  const double scale = 1 + kFarPace * std::max(out.travel - kFarSlide, 0.0);
+  out.out = kSlideOut * scale, out.in = kSlideIn * scale;
+  out.glide = out.eased ? out.leap.tube : out.alone ? out.out + out.in : slides ? kThumbTime + kThumbPace * out.travel : kGlide;
   return out;
 }
 
@@ -264,7 +302,11 @@ void Performer::begin() {
   const bool slurred = w.slurred && sounds_, closed = w.note.mute == Mute::Stopped, slides = i.kind == Kind::Slide;
   const Change x = change(w.row, w.note);
   const double help = within(i.rise(w.row) / kHelped, 0.2, 1.0);
+  const double gained = leant(t_);
   Sound s;
+  if (slurred && crosses(w.row)) s.late = -leaning(w.row, kLateShare);
+  if (slurred && x.alone) s.out = x.out, s.in = x.in;
+  leans_ = false;
   s.note = w.note, s.row = w.row, s.start = t_, s.slurred = slurred;
   if (w.note.approaches()) s.approach = &i.curve(w.row, w.note.articulation == Articulation::Scoop ? Bending::Scoop : Bending::Rip);
   s.lips = x.same && slides ? x.glide : x.same && !x.eased ? kSlur : x.leap.lips;
@@ -273,7 +315,7 @@ void Performer::begin() {
     const int usual = i.row(w.note.pitch, Mute::Open);
     s.buzzTime = std::max(kSlurBuzzTime, kPeriods / i.frequency(usual >= 0 ? usual : w.row));
     const bool own = x.same && !x.eased;
-    s.ease = own ? kSlurEase : x.leap.ease, s.easeBack = own ? kEaseBack : x.leap.back;
+    s.ease = own ? (x.alone ? 0.0 : kSlurEase) : x.leap.ease, s.easeBack = own ? kEaseBack : x.leap.back;
   } else s.buzz = help * a.buzz * strength_, s.buzzTime = kBuzzTime, s.ease = 0.0, s.easeBack = kEaseBack;
   s.frequency = i.frequency(w.row, equal_), s.buzzRise = x.leap.rise, s.buzzLead = x.leap.lead;
   s.push = closed ? 0.0 : help * a.push * strength_, s.weight = closed ? 0.0 : a.weight;
@@ -297,8 +339,8 @@ void Performer::begin() {
     slot_ = 1 - slot_;
     route_[slot_] = drop;
     const double lasts = slurred && x.same ? x.glide : slurred ? x.leap.tube : kValve;
-    shift_ = {true, t_, std::min(lasts, 0.06), slurred && (x.same || x.gliding) ? lasts : 0.0, old};
-  }
+    shift_ = {true, t_, std::min(lasts, 0.06), slurred && (x.same || x.gliding) ? lasts : 0.0, old, s.out, s.in};
+  } else sound_.late = gained;                         // the same note again
   moveNoises(was, drop, x.travel, slurred ? x.glide : kValve);
   held_ = w.row, heldNote_ = w.note;
   if (const double lasts = fixedLength(w.note.articulation); lasts > 0.0) close(std::max(t_ + static_cast<long long>(lasts * longer * kHopRate), least()), a.release);
@@ -504,6 +546,7 @@ void Performer::controls(int n) {
   const int mine = kDelayA + slot_, theirs = kDelayA + 1 - slot_, places = i.places() - 1;
   if (!shift_.on) route_[1 - slot_] = route_[slot_];
   if (t_ == s.start) c[kBuzz][0] = 0.0, c[kBuzzFrequency][0] = s.frequency, c[kBuzzLead][0] = s.buzzLead;       // the kernel then looks where the lips are
+  const double waver = i.kind == Kind::Slide ? kSlideWaver : 1.0, whole = i.harmonic(s.row) * kEngineRate / i.frequency(s.row, 0.0);
   for (int j = 0; j < n; ++j) {
     const long long t = t_ + j + 1;
     const double since = static_cast<double>(t - s.start) / kHopRate;
@@ -516,11 +559,15 @@ void Performer::controls(int n) {
     if (automatic[j] != 0.0) depth = std::max(depth, kAutomatic * automatic[j] * smooth((since - 0.3) / 0.35));
     phase_ += kVibratoHz * person_.vibratoRate * std::exp2(rate[j] - 0.5) * life_.pace[look] / kHopRate;
     const double wave = depth * person_.vibratoDepth * std::sin(2 * kPi * (phase_ + person_.phase));
-    const double cents = person_.tuning + s.sharp + life_.waver[look] + wave + 100 * bend[j];
+    const double cents = person_.tuning + s.sharp + waver * life_.waver[look] + wave + 100 * bend[j];
     const double place = s.note.mute == Mute::Plunger ? hand[j] * places : 0.0;
     auto x = i.target(s.row, layer - lost[j], cents, place, bends, leaves[j], tubes[0][j], equal_);
+    if (s.late != 0.0 || leans_) {
+      const double off = s.late * std::exp(-since / kLateTime) + leant(t);
+      x.delay += off, x.frequency /= 1 + off / whole;
+    }
     if (sliding) {
-      const double y = smooth(since / s.lips);
+      const double y = s.out > 0.0 ? slidePath(since - s.out, s.out, s.in) : smooth(since / s.lips);
       const auto go = [y](double from, double to) { return std::exp((1 - y) * std::log(std::max(from, 1e-9)) + y * std::log(to)); };
       x.frequency = go(s.before[1], x.frequency), x.opening = go(s.before[2], x.opening), x.mass = go(s.before[3], x.mass);
       x.pressure = s.before[0] + y * (x.pressure - s.before[0]);
@@ -534,6 +581,7 @@ void Performer::controls(int n) {
       c[kBuzz][j + 1] = buzz * smooth(since / s.buzzRise), c[kBuzzFrequency][j + 1] = frequency, c[kBuzzLead][j + 1] = s.buzzLead;
       buzz = 0.0;
       gate = 1 - s.ease * std::min(since / kEaseTime, 1.0) * std::exp(-std::max(since - kEaseTime, 0.0) / s.easeBack);
+      if (s.out > 0.0) gate *= lightTongue(since - s.out);
     } else c[kBuzz][j + 1] = 0.0, gate = smooth(since / (a.attack * s.attack)) * (1 + s.weight * (1 - 0.1 * s.note.layer) + s.push * (1 - 0.15 * s.note.layer) * std::exp(-since / kPushTime));
     if (s.stopping) gate *= 1 - smooth(static_cast<double>(t - s.stop) / kHopRate / s.release);
     if (s.note.articulation == Articulation::Flutter) {
@@ -551,7 +599,7 @@ void Performer::controls(int n) {
     if (shift_.on) {
       const double went = static_cast<double>(t - shift_.start) / kHopRate;
       if (shift_.glide > 0.0) {                        // the lips hold the harmonic: two lengths at once would stop it
-        const double y = smooth(went / shift_.glide);
+        const double y = shift_.out > 0.0 ? slidePath(went - shift_.out, shift_.out, shift_.in) : smooth(went / shift_.glide);
         c[mine][k] = c[theirs][k] = std::exp((1 - y) * std::log(shift_.old) + y * std::log(x.delay));
       }
       share = smooth(went / shift_.fade);
