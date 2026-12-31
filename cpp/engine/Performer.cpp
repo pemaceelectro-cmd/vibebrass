@@ -14,12 +14,12 @@ constexpr double kPushTime = 0.05, kEaseTime = 0.005, kEaseBack = 0.040, kBuzzTi
 constexpr double kHelped = 0.1, kFast = 2.0;
 constexpr double kVibratoHz = 5.2;
 constexpr double kFlutterHz = 25.0, kFlutterDepth = 0.85, kFlutterPush = 0.35, kFlutterTime = 0.08;
-constexpr double kSlur = 0.020, kSlurBuzz = 2.4, kSlurEase = 0.2, kLeapEase = 0.5, kValve = 0.020, kGlide = 0.030, kSlideTime = 0.060, kSlidePace = 0.090;
+constexpr double kSlur = 0.020, kSlurEase = 0.2, kValve = 0.020, kGlide = 0.030, kSlideTime = 0.060, kSlidePace = 0.090;
 // Round robin, standard deviations of a full one: loudness (dynamics), pitch (cents); shares of the push and of the buzz of the lips, of the time of
 // the tongue, of the length of a staccato. Assumed.
 constexpr double kLoudSpread = 0.14, kPitchSpread = 2.5, kUrgeSpread = 0.15, kTongueSpread = 0.25, kLengthSpread = 0.08;
 constexpr double kReference = 2e-5;                    // Pa
-constexpr int kStep = 3;                               // semitones, of a scale
+constexpr int kStep = 3, kFar = 9;                     // semitones
 
 struct Way {
   double attack, push, buzz, release, layers, weight;
@@ -198,26 +198,47 @@ void Performer::close(long long at, double release) {
 /// How the lips and the tube go to a note under a slur.
 Performer::Change Performer::change(int row, const Note& note) const {
   // Set by measurement: see performance/player.py.
-  enum { StepUp, StepDown, Up, Down, Valve, Glide, GlideDown, StoppedUp, StoppedDown, Opened };
-  static constexpr Leap slide[] = {{0.7, 0.5, 0.030, 0.020}, {1.4, 0.5, 0.030, 0.020}, {1.4, 0.5, 0.020, 0.010}, {2.1, 0.5, 0.010, 0.010}, {0.0, 0.6, 0.060, 0.030}};
-  static constexpr Leap horn[] = {{1.5, 0.2, 0.020, 0.020}, {2.1, 0.5, 0.030, 0.020}, {1.5, 0.5, 0.020, 0.010}, {2.7, 0.5, 0.010, 0.010}, {0.8, 0.5, 0.040, 0.030},
-                                  {0.0, 0.6, 0.060, 0.030}, {1.8, 0.75, 0.025, 0.020}, {1.7, 0.8, 0.030, 0.010}, {3.0, 0.8, 0.030, 0.010}, {1.0, 0.9, 0.050, 0.010}};
-  static constexpr Leap muted[] = {{1.5, 0.8, 0.060, 0.030, 0.020}, {2.1, 0.8, 0.060, 0.030, 0.020}, {1.5, 0.8, 0.060, 0.030, 0.020}, {2.7, 0.8, 0.060, 0.030, 0.020},
-                                   {0.8, 0.5, 0.040, 0.030}, {0.0, 0.65, 0.075, 0.030, 0.010, 0.060}, {1.8, 0.8, 0.060, 0.030, 0.020}};
-  static constexpr Leap tuba[] = {{5.0, 0.6, 0.040, 0.030, 0.015, 0.060, 0.1}, {3.0, 0.6, 0.020, 0.020, 0.010, 0.060, 0.1}, {3.0, 0.6, 0.040, 0.030, 0.020, 0.060, 0.1},
-                                  {3.0, 0.6, 0.010, 0.010, 0.010, 0.060}, {0.0, 0.6, 0.060, 0.030, 0.005, 0.040}, {0.0, 0.35, 0.060, 0.040, 0.005, 0.040}};
+  enum { StepUp, StepDown, Up, Down, LowUp, LowDown, LowFarUp, LowFarDown, Valve, Glide, GlideDown, StoppedUp, StoppedDown, Opened };
+  static constexpr Leap valved[] = {{2.4, 0.25, 0.024, 0.020, 0.008, 0.038, 0.19, -0.15}, {1.59, 0.25, 0.023, 0.025, 0.006, 0.030, 0.15, -0.26},
+                                    {1.95, 0.16, 0.035, 0.013, 0.006, 0.051, 0.17, 0.35}, {3.22, 0.25, 0.017, 0.035, 0.013, 0.046, 0.18, -0.34},
+                                    {2.7, 0.21, 0.020, 0.020, 0.010, 0.045, 0.27, 0.09}, {1.95, 0.16, 0.015, 0.014, 0.005, 0.028, 0.21, -0.22},
+                                    {2.44, 0.34, 0.015, 0.007, 0.004, 0.039, 0.07, -0.39}, {4.84, 0.41, 0.020, 0.019, 0.006, 0.022, 0.06, -0.48}};
+  static constexpr Leap slide[] = {{1.26, 0.3, 0.023, 0.011, 0.015, 0.046, 0.07, -0.06}, {4.41, 0.5, 0.020, 0.040, 0.011, 0.047, 0.37, 0.29},
+                                   {1.81, 0.39, 0.032, 0.009, 0.012, 0.063, 0.2, -0.01}, {3.37, 0.53, 0.017, 0.009, 0.011, 0.033, 0.23, 0.41},
+                                   {1.67, 0.5, 0.034, 0.010, 0.029, 0.063, 0.11, -0.1}, {1.55, 0.85, 0.009, 0.006, 0.020, 0.029, 0.14, 0.25},
+                                   {0.8, 0.28, 0.080, 0.010, 0.007, 0.023, 0.15, 0.24}, {1.23, 0.3, 0.011, 0.013, 0.021, 0.040, 0.29, -0.5}, {0.0, 0.6, 0.060, 0.030}};
+  static constexpr Leap horn[] = {{1.5, 0.17, 0.039, 0.020, 0.008, 0.080, 0.2, -0.09}, {2.92, 0.58, 0.025, 0.013, 0.007, 0.080, 0.11, 0.32},
+                                  {2.9, 0.59, 0.026, 0.011, 0.015, 0.054, 0.19, -0.46}, {4.72, 0.52, 0.013, 0.015, 0.004, 0.047, 0.25, 0.08},
+                                  {1.85, 0.24, 0.033, 0.010, 0.008, 0.068, 0.23, 0.13}, {2.35, 0.45, 0.020, 0.007, 0.005, 0.057, 0.27, -0.49},
+                                  {0.98, 0.24, 0.021, 0.011, 0.010, 0.061, 0.28, -0.09}, {3.01, 0.28, 0.008, 0.018, 0.011, 0.065, 0.2, -0.36},
+                                  {1.15, 0.38, 0.042, 0.017, 0.005, 0.080, 0.13, -0.33}, {0.0, 0.31, 0.053, 0.019, 0.010, 0.071},
+                                  {1.5, 0.52, 0.024, 0.012, 0.005, 0.026, 0.27, 0.34}, {1.7, 0.8, 0.030, 0.010}, {3.0, 0.8, 0.030, 0.010}, {1.0, 0.9, 0.050, 0.010}};
+  static constexpr Leap muted[] = {{1.5, 0.6, 0.045, 0.020, 0.020, 0.080, 0.2, -0.09}, {2.92, 0.6, 0.045, 0.020, 0.020, 0.080, 0.11, 0.32},
+                                   {2.9, 0.6, 0.045, 0.020, 0.020, 0.054, 0.19, -0.46}, {4.72, 0.6, 0.045, 0.020, 0.020, 0.047, 0.25, 0.08},
+                                   {1.85, 0.6, 0.045, 0.020, 0.020, 0.068, 0.23, 0.13}, {2.35, 0.6, 0.045, 0.020, 0.020, 0.057, 0.27, -0.49},
+                                   {0.98, 0.6, 0.045, 0.020, 0.020, 0.061, 0.28, -0.09}, {3.01, 0.6, 0.045, 0.020, 0.020, 0.065, 0.2, -0.36},
+                                   {1.15, 0.38, 0.042, 0.017, 0.005, 0.080, 0.13, -0.33}, {0.0, 0.65, 0.075, 0.030, 0.010, 0.060},
+                                   {2.2, 0.6, 0.030, 0.012, 0.020, 0.026, 0.27, 0.34}};
+  static constexpr Leap tuba[] = {{5.0, 0.6, 0.069, 0.030, 0.015, 0.080, 0.12, -0.06}, {2.92, 0.61, 0.019, 0.025, 0.005, 0.044, 0.1, 0.17},
+                                  {3.0, 0.5, 0.036, 0.050, 0.009, 0.044, 0.07, 0.27}, {3.0, 0.46, 0.010, 0.017, 0.004, 0.067, 0.14, -0.38},
+                                  {2.91, 0.51, 0.062, 0.041, 0.027, 0.080, 0.09, -0.28}, {3.0, 0.52, 0.019, 0.010, 0.007, 0.080, 0.27, 0.3},
+                                  {0.67, 0.17, 0.030, 0.010, 0.009, 0.040, 0.16}, {2.36, 0.1, 0.010, 0.006, 0.009, 0.054, 0.11, 0.3},
+                                  {1.2, 0.6, 0.060, 0.020, 0.005, 0.040, 0.25, -0.25}, {0.0, 0.34, 0.073, 0.041, 0.004, 0.054}};
   const Instrument& i = *instrument_;
   const bool slides = i.kind == Kind::Slide, isHorn = i.kind == Kind::Horn;
-  Change out{false, false, false, {kSlurBuzz, kLeapEase, kValve, kSlur}, 0.0, slides ? kSlideTime : kGlide};
+  Change out{false, false, false, {0.0, kSlurEase, kValve, kSlur}, 0.0, slides ? kSlideTime : kGlide};
   if (held_ < 0) return out;
   const int harmonic = i.harmonic(row), drop = i.route(row), before = i.harmonic(held_), was = i.route(held_);
   const bool rises = note.pitch > heldNote_.pitch, closed = i.stopped(drop), wasClosed = i.stopped(was);
   // A tube that gets longer by a valve glides too, since the two lengths heard at once cancel. One that gets shorter would swell: it fades.
   out.same = harmonic == before && closed == wasClosed && (i.kind == Kind::Valved || i.pressed(drop) == i.pressed(was) || !rises || (isHorn && harmonic > 2));
-  if (i.kind != Kind::Valved) {
-    const Leap* leaps = slides ? slide : i.kind == Kind::Tuba ? tuba : note.mute != Mute::Open && note.mute != Mute::Stopped ? muted : horn;
-    const bool near = std::abs(note.pitch - heldNote_.pitch) <= kStep;
-    int which = harmonic == before ? Valve : harmonic > before ? (near ? StepUp : Up) : (near ? StepDown : Down);
+  if (i.kind != Kind::Valved || harmonic != before) {
+    const Leap* leaps = i.kind == Kind::Valved ? valved : slides ? slide : i.kind == Kind::Tuba ? tuba : note.mute != Mute::Open && note.mute != Mute::Stopped ? muted : horn;
+    const int size = std::abs(note.pitch - heldNote_.pitch);
+    const bool low = std::min(harmonic, before) == 2;
+    int which = low && size > kFar ? LowFarUp : low ? LowUp : size <= kStep ? StepUp : Up;
+    if (harmonic < before) ++which;                    // the same, downwards
+    if (harmonic == before) which = Valve;
     if (isHorn && which == StepDown && harmonic > 3) which = GlideDown, out.gliding = true;
     out.eased = out.same && rises && isHorn;
     if (out.eased) which = Glide;
@@ -250,11 +271,11 @@ void Performer::begin() {
   if (slurred) {
     s.buzz = x.same ? 0.0 : help * x.leap.buzz * (1 + x.leap.louder * (w.note.layer - 2));
     const int usual = i.row(w.note.pitch, Mute::Open);
-    s.buzzTime = i.kind == Kind::Valved ? kSlurBuzzTime : std::max(kSlurBuzzTime, kPeriods / i.frequency(usual >= 0 ? usual : w.row));
+    s.buzzTime = std::max(kSlurBuzzTime, kPeriods / i.frequency(usual >= 0 ? usual : w.row));
     const bool own = x.same && !x.eased;
     s.ease = own ? kSlurEase : x.leap.ease, s.easeBack = own ? kEaseBack : x.leap.back;
   } else s.buzz = help * a.buzz * strength_, s.buzzTime = kBuzzTime, s.ease = 0.0, s.easeBack = kEaseBack;
-  s.frequency = i.frequency(w.row, equal_), s.buzzRise = x.leap.rise;
+  s.frequency = i.frequency(w.row, equal_), s.buzzRise = x.leap.rise, s.buzzLead = x.leap.lead;
   s.push = closed ? 0.0 : help * a.push * strength_, s.weight = closed ? 0.0 : a.weight;
   double longer = 1.0;
   if (variation_ > 0.0) {                              // no player does the same thing twice
@@ -414,6 +435,7 @@ void Performer::block(double* out, int n) {
   bool rest = false;
   if (!sounds_) {
     std::fill(c[kMouth] + 1, c[kMouth] + n + 1, 0.0);
+    std::fill(c[kBuzz] + 1, c[kBuzz] + n + 1, 0.0);
     quiet_ += n;
     for (int k = 0; k < kControls; ++k) ramp(static_cast<Control>(k), n, nullptr);
     rest = static_cast<double>(quiet_) > kAsleep * kHopRate;
@@ -481,6 +503,7 @@ void Performer::controls(int n) {
   const bool sliding = s.slurred && static_cast<double>(t_ + 1 - s.start) / kHopRate <= s.lips;
   const int mine = kDelayA + slot_, theirs = kDelayA + 1 - slot_, places = i.places() - 1;
   if (!shift_.on) route_[1 - slot_] = route_[slot_];
+  if (t_ == s.start) c[kBuzz][0] = 0.0, c[kBuzzFrequency][0] = s.frequency, c[kBuzzLead][0] = s.buzzLead;       // the kernel then looks where the lips are
   for (int j = 0; j < n; ++j) {
     const long long t = t_ + j + 1;
     const double since = static_cast<double>(t - s.start) / kHopRate;
@@ -504,12 +527,14 @@ void Performer::controls(int n) {
     }
     ungated_ = x.pressure;
     // Tongue, and buzz of the lips.
-    s.turns += s.frequency * (leaves[j] == 0.0 ? 1.0 : std::exp2(leaves[j] / 12)) / kHopRate;
+    const double frequency = s.frequency * (leaves[j] == 0.0 ? 1.0 : std::exp2(leaves[j] / 12));
+    s.turns += frequency / kHopRate;
     double buzz = s.buzz * std::exp(-since / s.buzzTime), gate;
     if (s.slurred) {
-      buzz *= smooth(since / s.buzzRise);
+      c[kBuzz][j + 1] = buzz * smooth(since / s.buzzRise), c[kBuzzFrequency][j + 1] = frequency, c[kBuzzLead][j + 1] = s.buzzLead;
+      buzz = 0.0;
       gate = 1 - s.ease * std::min(since / kEaseTime, 1.0) * std::exp(-std::max(since - kEaseTime, 0.0) / s.easeBack);
-    } else gate = smooth(since / (a.attack * s.attack)) * (1 + s.weight * (1 - 0.1 * s.note.layer) + s.push * (1 - 0.15 * s.note.layer) * std::exp(-since / kPushTime));
+    } else c[kBuzz][j + 1] = 0.0, gate = smooth(since / (a.attack * s.attack)) * (1 + s.weight * (1 - 0.1 * s.note.layer) + s.push * (1 - 0.15 * s.note.layer) * std::exp(-since / kPushTime));
     if (s.stopping) gate *= 1 - smooth(static_cast<double>(t - s.stop) / kHopRate / s.release);
     if (s.note.articulation == Articulation::Flutter) {
       const auto k = static_cast<std::size_t>((t - s.start + offset_) % Life::kSize);

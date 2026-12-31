@@ -59,6 +59,7 @@ void Kernel::reset() {
   seed_ = first_;
   at_ = 0;
   y_ = v_ = flow_ = hiss_ = cup_ = 0.0;
+  middle_ = since_ = period_ = turnOfBuzz_ = 0.0;
   turn_ = 0;
   there_.clear();
   back_.clear();
@@ -89,7 +90,8 @@ void Kernel::process(double* out, const Controls& controls, const int (&route)[2
   const double q = 1 / (1 + dt / air_.inertance * z1), g = dt / air_.inertance * q, den = cup / dt + g;
   const int cells = static_cast<int>(air_.scatter.size()), last = static_cast<int>(air_.states.size()) - 1, whole = static_cast<int>(segment);
   const double* const scatter = air_.scatter.data();
-  double p = cup_, y = y_, v = v_, flow = flow_, hiss = hiss_;
+  double p = cup_, y = y_, v = v_, flow = flow_, hiss = hiss_, middle = middle_, since = since_, period = period_, turn = turnOfBuzz_;
+  const double follow = dt / 0.01;
   std::uint64_t seed = seed_;
   for (int hop = 0; hop < hops; ++hop, out += kHop) {
     double from[kRows], step[kRows], wave[kHop];
@@ -103,11 +105,20 @@ void Kernel::process(double* out, const Controls& controls, const int (&route)[2
       const auto w = static_cast<std::size_t>(n & (kLine - 1));
       // Lips.
       const double mouth = now(kMouth, i), omega = 2 * kPi * now(kLipFrequency, i);
-      double force = (mouth - p) / now(kLipMass, i) - omega / now(kLipQuality, i) * v - omega * omega * (y - now(kLipOpening, i));
+      double opening = now(kLipOpening, i);
+      const bool up = y > middle;
+      if (const double buzz = now(kBuzz, i); buzz > 0) {
+        turn += now(kBuzzFrequency, i) * dt;
+        opening *= 1 + buzz * std::sin(2 * kPi * turn);
+      } else turn = since / std::max(period, 1.0) + now(kBuzzLead, i);
+      double force = (mouth - p) / now(kLipMass, i) - omega / now(kLipQuality, i) * v - omega * omega * (y - opening);
       if (y < 0) force -= 3 * omega * omega * y + omega * v;           // they press on each other
       v += dt * force;
       y += dt * v;
-      const double area = std::max(y, 0.0) * air_.lipWidth;
+      middle += follow * (y - middle);
+      since += 1;
+      if (y > middle && !up) period = since, since = 0.0;
+      const double area = y > 0 ? y * y / (y + air_.roundness / now(kLipFrequency, i)) * air_.lipWidth : 0.0;
       // Turbulence, stronger with the flow.
       seed ^= seed << 13;
       seed ^= seed >> 7;
@@ -186,6 +197,7 @@ void Kernel::process(double* out, const Controls& controls, const int (&route)[2
     at_ += kHop;
   }
   cup_ = p, y_ = y, v_ = v, flow_ = flow, hiss_ = hiss, seed_ = seed;
+  middle_ = middle, since_ = since, period_ = period, turnOfBuzz_ = turn;
 }
 
 }  // namespace vibebrass

@@ -19,7 +19,7 @@ SHELF_DB, SHELF_HZ = 7.0, 2000.0        # of the brightness at its ends
 PUSH_TIME = 0.05                        # s
 # A note builds up from nothing, over many round trips in the tube. To help it, the lips part from closed and buzz (BUZZ_TIME). More pressure at first would
 # help too, but it makes a loud, bright burst, heard as a click: there is little of it.
-# A slur has no tongue: the player eases the breath (`slur_ease`, `leap_ease`) within EASE_TIME and gives it back over EASE_BACK, so that the new note
+# A slur has no tongue: the player eases the breath (`slur_ease`, `Leap.ease`) within EASE_TIME and gives it back over EASE_BACK, so that the new note
 # grows into its place. Its lips buzz for a shorter time than after the tongue, and no more than the note needs to come: a slight dip between two slurred
 # notes is wanted. A buzz that fills it makes the new note sound tongued.
 EASE_TIME, EASE_BACK = 0.005, 0.040     # s
@@ -63,29 +63,45 @@ class Leap:
     rise: float = SLUR_BUZZ_RISE        # s, for the buzz to grow
     back: float = EASE_BACK             # s, for the breath to come back
     louder: float = 0.25                # share of the buzz added by each dynamic above mf, and taken by each one below
+    lead: float = 0.0                   # turns by which the buzz is ahead of the swing that the lips had
 
 
-# Of an instrument with a slide, set by measurement: the fewest pulses that stand out of the wave, without holes. Style says those of the valves.
-# In a scale the lips hardly move from one harmonic to the next, and need less help. A valve alone needs none, and a slow change: faster, one pulse stands out.
-STEP = 3                                # semitones
-SLIDE_LEAPS = {"step up": Leap(0.7, 0.5, 0.030, 0.020), "step down": Leap(1.4, 0.5, 0.030, 0.020),
-               "up": Leap(1.4, 0.5, 0.020, 0.010), "down": Leap(2.1, 0.5, 0.010, 0.010), "valve": Leap(0.0, 0.6, 0.060, 0.030)}
+# Set by a search over the slurs of each kind, for the fewest pulses that stand out of the wave and the fewest holes, with a dip that can be heard. "step": up to
+# STEP semitones. "low": from or to the 2nd harmonic, and "low far" by more than FAR semitones. "valve": on the same harmonic.
+# Of an instrument with a slide. A valve alone needs no buzz, and a slow change: faster, one pulse stands out.
+STEP, FAR = 3, 9                        # semitones
+SLIDE_LEAPS = {"step up": Leap(1.26, 0.3, 0.023, 0.011, 0.015, 0.046, 0.07, -0.06), "step down": Leap(4.41, 0.5, 0.020, 0.040, 0.011, 0.047, 0.37, 0.29),
+               "up": Leap(1.81, 0.39, 0.032, 0.009, 0.012, 0.063, 0.2, -0.01), "down": Leap(3.37, 0.53, 0.017, 0.009, 0.011, 0.033, 0.23, 0.41),
+               "low up": Leap(1.67, 0.5, 0.034, 0.010, 0.029, 0.063, 0.11, -0.1), "low down": Leap(1.55, 0.85, 0.009, 0.006, 0.020, 0.029, 0.14, 0.25),
+               "low far up": Leap(0.8, 0.28, 0.080, 0.010, 0.007, 0.023, 0.15, 0.24),
+               "low far down": Leap(1.23, 0.3, 0.011, 0.013, 0.021, 0.040, 0.29, -0.5), "valve": Leap(0.0, 0.6, 0.060, 0.030)}
 # Of a horn: in the low notes a tube that gets shorter fades; above, it glides, slowly and with little breath, or it would swell. It also glides in a
 # step down to the 4th harmonic or above: two lengths heard at once sometimes stop it.
-HORN_LEAPS = {"step up": Leap(1.5, 0.2, 0.020, 0.020), "step down": Leap(2.1, 0.5, 0.030, 0.020),
-              "up": Leap(1.5, 0.5, 0.020, 0.010), "down": Leap(2.7, 0.5, 0.010, 0.010), "valve": Leap(0.8, 0.5, 0.040, 0.030),
-              "glide": Leap(0.0, 0.6, 0.060, 0.030), "glide down": Leap(1.8, 0.75, 0.025, 0.020),
-              # From a stopped note, which takes far more breath than an open one.
+HORN_LEAPS = {"step up": Leap(1.5, 0.17, 0.039, 0.020, 0.008, 0.080, 0.2, -0.09), "step down": Leap(2.92, 0.58, 0.025, 0.013, 0.007, 0.080, 0.11, 0.32),
+              "up": Leap(2.9, 0.59, 0.026, 0.011, 0.015, 0.054, 0.19, -0.46), "down": Leap(4.72, 0.52, 0.013, 0.015, 0.004, 0.047, 0.25, 0.08),
+              "low up": Leap(1.85, 0.24, 0.033, 0.010, 0.008, 0.068, 0.23, 0.13), "low down": Leap(2.35, 0.45, 0.020, 0.007, 0.005, 0.057, 0.27, -0.49),
+              "low far up": Leap(0.98, 0.24, 0.021, 0.011, 0.010, 0.061, 0.28, -0.09),
+              "low far down": Leap(3.01, 0.28, 0.008, 0.018, 0.011, 0.065, 0.2, -0.36), "valve": Leap(1.15, 0.38, 0.042, 0.017, 0.005, 0.080, 0.13, -0.33),
+              "glide": Leap(0.0, 0.31, 0.053, 0.019, 0.010, 0.071), "glide down": Leap(1.5, 0.52, 0.024, 0.012, 0.005, 0.026, 0.27, 0.34),
               "stopped up": Leap(1.7, 0.8, 0.030, 0.010), "stopped down": Leap(3.0, 0.8, 0.030, 0.010), "opened": Leap(1.0, 0.9, 0.050, 0.010)}
 # With a mute, which softens the notes more than the pulses of a tube that changes: everything moves more slowly, with less breath.
-MUTED_HORN_LEAPS = HORN_LEAPS | {name: replace(HORN_LEAPS[name], tube=0.060, lips=0.030, ease=0.8, rise=0.020) for name in ("step up", "step down", "up", "down", "glide down")} | \
-    {"glide": Leap(0.0, 0.65, 0.075, 0.030, back=0.060)}
+MUTED_HORN_LEAPS = HORN_LEAPS | {name: replace(HORN_LEAPS[name], tube=0.045, lips=0.020, ease=0.6, rise=0.020) for name in
+                                 ("step up", "step down", "up", "down", "low up", "low down", "low far up", "low far down")} | \
+    {"glide": Leap(0.0, 0.65, 0.075, 0.030, back=0.060), "glide down": Leap(2.2, 0.6, 0.030, 0.012, 0.020, 0.026, 0.27, 0.34)}
 # Of a tuba, whose notes last few periods in a slur: the buzz grows and the breath comes back more slowly. Clicks were avoided first: a small hole is part of
-# the slur. On the same harmonic nothing buzzes: a tube that gets shorter fades, one that gets longer glides.
-TUBA_LEAPS = {"step up": Leap(5.0, 0.6, 0.040, 0.030, 0.015, 0.060, 0.1), "step down": Leap(3.0, 0.6, 0.020, 0.020, 0.010, 0.060, 0.1),
-              "up": Leap(3.0, 0.6, 0.040, 0.030, 0.020, 0.060, 0.1), "down": Leap(3.0, 0.6, 0.010, 0.010, 0.010, 0.060),
-              "valve": Leap(0.0, 0.6, 0.060, 0.030, 0.005, 0.040), "glide": Leap(0.0, 0.35, 0.060, 0.040, 0.005, 0.040)}
-LEAPS = {"slide": SLIDE_LEAPS, "horn": HORN_LEAPS, "tuba": TUBA_LEAPS}
+# the slur. On the same harmonic a tube that gets shorter fades, with a little buzz, without which high notes can stay on their old length; one that gets longer glides.
+TUBA_LEAPS = {"step up": Leap(5.0, 0.6, 0.069, 0.030, 0.015, 0.080, 0.12, -0.06), "step down": Leap(2.92, 0.61, 0.019, 0.025, 0.005, 0.044, 0.1, 0.17),
+              "up": Leap(3.0, 0.5, 0.036, 0.050, 0.009, 0.044, 0.07, 0.27), "down": Leap(3.0, 0.46, 0.010, 0.017, 0.004, 0.067, 0.14, -0.38),
+              "low up": Leap(2.91, 0.51, 0.062, 0.041, 0.027, 0.080, 0.09, -0.28), "low down": Leap(3.0, 0.52, 0.019, 0.010, 0.007, 0.080, 0.27, 0.3),
+              "low far up": Leap(0.67, 0.17, 0.030, 0.010, 0.009, 0.040, 0.16), "low far down": Leap(2.36, 0.1, 0.010, 0.006, 0.009, 0.054, 0.11, 0.3),
+              "valve": Leap(1.2, 0.6, 0.060, 0.020, 0.005, 0.040, 0.25, -0.25), "glide": Leap(0.0, 0.34, 0.073, 0.041, 0.004, 0.054)}
+# Of an instrument with three valves. On the same harmonic the lips hold on, and Style says how.
+VALVED_LEAPS = {"step up": Leap(2.4, 0.25, 0.024, 0.020, 0.008, 0.038, 0.19, -0.15), "step down": Leap(1.59, 0.25, 0.023, 0.025, 0.006, 0.030, 0.15, -0.26),
+                "up": Leap(1.95, 0.16, 0.035, 0.013, 0.006, 0.051, 0.17, 0.35), "down": Leap(3.22, 0.25, 0.017, 0.035, 0.013, 0.046, 0.18, -0.34),
+                "low up": Leap(2.7, 0.21, 0.020, 0.020, 0.010, 0.045, 0.27, 0.09), "low down": Leap(1.95, 0.16, 0.015, 0.014, 0.005, 0.028, 0.21, -0.22),
+                "low far up": Leap(2.44, 0.34, 0.015, 0.007, 0.004, 0.039, 0.07, -0.39),
+                "low far down": Leap(4.84, 0.41, 0.020, 0.019, 0.006, 0.022, 0.06, -0.48)}
+LEAPS = {"valved": VALVED_LEAPS, "slide": SLIDE_LEAPS, "horn": HORN_LEAPS, "tuba": TUBA_LEAPS}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -136,9 +152,7 @@ class Style:
     life: float = 1.0                   # small wavering of the breath and of the lips
     brightness: float = 0.0             # -1 dark, 1 brilliant: a shelf on what is heard, the instrument stays the same
     slur: float = 0.020                 # s, for the lips to change note
-    slur_buzz: float = 2.4              # of the lips on the new note at mf, when the harmonic changes: less when soft, more when loud
-    slur_ease: float = 0.2              # the breath gives way by this share between two slurred notes,
-    leap_ease: float = 0.5              # and by this one when the harmonic changes
+    slur_ease: float = 0.2              # the breath gives way by this share between two slurred notes on one harmonic. `Leap` says the rest
     valve: float = 0.020                # s, for a valve to move
     glide: float = 0.030                # s, for the tube to change length under a slur that stays on its harmonic
     slide_time: float = 0.060           # s, for a slide to start and stop under a slur,
@@ -452,7 +466,7 @@ class Player:
         """How the lips and the tube go to a note under a slur: (on the same harmonic, `Leap`, whether the length glides, whether the breath eases as
         for a leap, m by which the slide moves, s for the tube when its length glides or when the slide moves). before: (row, note), or None."""
         i, style = self.instrument, self.style
-        leap = Leap(style.slur_buzz, style.leap_ease, style.valve, style.slur)
+        leap = Leap(0.0, style.slur_ease, style.valve, style.slur)
         if before is None:
             return False, leap, False, False, 0.0, style.slide_time if i.kind == "slide" else style.glide
         _, harmonic, drop = i.ways[row]
@@ -463,8 +477,9 @@ class Player:
             i.kind == "valved" or i.pressed(drop) == i.pressed(was) or not rises or i.kind == "horn" and harmonic > 2)
         leaps = MUTED_HORN_LEAPS if i.kind == "horn" and note.mute else LEAPS.get(i.kind, {})
         if leaps:
-            near = "step " if abs(note.pitch - before[1].pitch) <= STEP else ""
-            leap = leaps["valve" if harmonic == held else near + ("up" if harmonic > held else "down")]
+            size, low = abs(note.pitch - before[1].pitch), min(harmonic, held) == 2
+            near = "low far " if low and size > FAR else "low " if low else "step " if size <= STEP else ""
+            leap = leaps.get("valve" if harmonic == held else near + ("up" if harmonic > held else "down"), leap)
             if i.kind == "horn" and leap is leaps["step down"] and harmonic > 3:
                 leap, gliding = leaps["glide down"], True
         eased = same and rises and i.kind == "horn"
@@ -482,7 +497,7 @@ class Player:
         """(share, s) of the buzz of the lips on the new note of a slur."""
         i = self.instrument
         return 0.0 if same else help_ * leap.buzz * (1 + leap.louder * (note.layer - 2)), \
-            max(SLUR_BUZZ_TIME, PERIODS / i.frequency(note.pitch) if i.kind in LEAPS else 0.0)
+            max(SLUR_BUZZ_TIME, PERIODS / i.frequency(note.pitch))
 
     def controls(self, notes, breath=None, wheel=None, tail=0.5, hand=None):
         """(controls, route, refused notes, [Move]).
@@ -600,8 +615,13 @@ class Player:
             since = t[on] - s.start
             if s.slurred:
                 buzz, lasts = self._slur_buzz(ways[k], s.note, leap, same, help_)
-                buzz = buzz * _smooth(since / leap.rise)
+                c[kernel.BUZZ, here] = 0.0           # at its first value, the kernel looks where the lips are
+                c[kernel.BUZZ, on[1:]] = (buzz * np.exp(-since / lasts) * _smooth(since / leap.rise))[1:]
+                c[kernel.BUZZ_LEAD, here] = leap.lead
+                c[kernel.BUZZ_FREQUENCY, on] = i.frequency(s.note.pitch, style.equal, ways[k]) * 2 ** (np.broadcast_to(bend, len(here))[len(here) - len(on):] / 12)
+                buzz = 0.0
             else:
+                c[kernel.BUZZ, here] = 0.0
                 buzz, lasts = help_ * a.buzz, BUZZ_TIME
             f = i.frequency(s.note.pitch, style.equal, ways[k])
             if s.note.approach or s.note.leave:             # the buzz follows the curve, and goes on while the harmonics change
@@ -632,7 +652,7 @@ class Player:
     def render(self, notes, breath=None, wheel=None, tail=0.5, hand=None):
         """(pressure at 1 m on the axis, Pa, at FS; refused notes)."""
         c, route, refused, moves = self.controls(notes, breath, wheel, tail, hand)
-        voice = Voice(self.instrument.air, self.instrument.lips.width, self.instrument.brassiness, self.style.seed)
+        voice = Voice(self.instrument.air, self.instrument.lips.width, self.instrument.brassiness, self.style.seed, self.instrument.lips.roundness)
         out = voice.render(c, route)[0]
         if self.style.brightness:
             out = shelf(out, SHELF_DB * float(np.clip(self.style.brightness, -1, 1)))

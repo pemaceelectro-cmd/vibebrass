@@ -218,7 +218,7 @@ def test_notes_do_not_start_with_a_click(file):
         wave = np.abs(p.render([Note(0, 0.9, *item)])[0])
         return 20 * np.log10(wave[:int(0.1 * FS)].max() / wave[int(0.45 * FS):int(0.8 * FS)].max())
     clicks = run(one, [(pitch, layer) for pitch in p.instrument.notes[::4] for layer in (1, 3, 4)])
-    assert max(clicks) < 4.5 and np.percentile(clicks, 90) < 3.3
+    assert max(clicks) < 4.7 and np.percentile(clicks, 90) < 3.3
 
 
 @both

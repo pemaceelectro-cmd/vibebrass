@@ -35,6 +35,8 @@ LIPS = (
     Field(("lips", "quality"), "Lip quality factor", low=3.0, high=40.0),
     _mm(("lips", "width_m"), "Lip width", 5e-3, 0.03),
     Field(("lips", "mass_slope"), "Lip mass against the pitch", low=0.5, high=2.0, help="1: as the wavelength. More: heavier for the low notes."),
+    Field(("lips", "roundness_m"), "Lip roundness at B flat 3", "mm", 0.0, 2e-3, 1000.0, optional=True,
+          help="A smaller opening is also narrower: soft notes get smoother and darker. 0: the opening is always as wide."),
 )
 PLAYING = (
     Field(("playing", "open_note"), "Fundamental of the open tube", kind="note", low=12, high=72),
@@ -139,7 +141,7 @@ def build(doc):
         raise PresetError("the levels must grow from pp to ff")
 
     def values(group):
-        return {_plain(f.path[-1]): int(get(p, f.path)) if f.kind == "note" else float(get(p, f.path)) for f in group}
+        return {_plain(f.path[-1]): int(get(p, f.path)) if f.kind == "note" else float(get(p, f.path)) for f in group if get(p, f.path) is not None}
 
     def part(kind, group):
         return kind(**values(group))

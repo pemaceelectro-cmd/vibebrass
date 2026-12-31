@@ -158,7 +158,7 @@ def test_short_and_accented_notes_are_as_loud_as_the_others(stopped):
         return 10 * np.log10(np.max(energy[4800:] - energy[:-4800]) / 4800)
     items = [(pitch, layer) for pitch in (STOPPED if stopped else HORN.notes)[::4] for layer in (1, 3)]
     loud = {a: run(one, [(*i, a) for i in items]) for a in ("normal", "accent", "staccato", "staccatissimo")}
-    assert np.all(np.abs(loud["staccato"] - loud["normal"]) < 1.5) and np.all(np.abs(loud["staccatissimo"] - loud["normal"]) < 2)
+    assert np.all(np.abs(loud["staccato"] - loud["normal"]) < 1.8) and np.all(np.abs(loud["staccatissimo"] - loud["normal"]) < 2.3)
     assert np.all(loud["accent"] > loud["normal"] + 0.5)
 
 

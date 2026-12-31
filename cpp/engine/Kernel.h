@@ -21,7 +21,8 @@ constexpr int kLargest = 32;                           // hops computed at once
 constexpr double kSoundSpeed = 347.2, kAirDensity = 1.177;      // m/s, kg/m3
 
 /// Rows of the controls. DelayA and DelayB: samples of the way back; Fade goes from A (0) to B (1). PlaceA and PlaceB: of a plunger.
-enum ControlRow { kMouth, kLipFrequency, kLipOpening, kLipMass, kLipQuality, kDelayA, kDelayB, kFade, kBreathNoise, kPlaceA, kPlaceB, kRows };
+/// Buzz: of the lips under a slur, in step with the swing that they have when it is 0, BuzzLead turns ahead.
+enum ControlRow { kMouth, kLipFrequency, kLipOpening, kLipMass, kLipQuality, kDelayA, kDelayB, kFade, kBreathNoise, kPlaceA, kPlaceB, kBuzz, kBuzzFrequency, kBuzzLead, kRows };
 
 /// The first column is the end of the block before; then one value for each hop, with straight lines in between.
 struct Controls {
@@ -31,6 +32,7 @@ struct Controls {
 /// What the loop needs of an air column. Made from the file once, then read only.
 struct AirColumn {
   double compliance = 0, inertance = 0, firstImpedance = 0, lipWidth = 0, steepening = 0, segmentDelay = 0, throatArea = 0;
+  double roundness = 0;                                // m Hz: height of the opening under which it is also narrower, times the frequency of the lips
   int routesApart = 0;                                 // from a bell to the same with the next place of the plunger
   Buffer scatter;                                      // [cell]
   BufferOf<float> bells, horns;                        // [route][tap] and [state][tap], last tap first
@@ -58,6 +60,7 @@ private:
   std::uint64_t seed_, first_;
   long long at_ = 0;
   double y_ = 0, v_ = 0, flow_ = 0, hiss_ = 0, cup_ = 0;
+  double middle_ = 0, since_ = 0, period_ = 0, turnOfBuzz_ = 0;       // of the swing of the lips: samples since they went up through its middle
   Table there_, back_;                                 // two rows each, which take turns
   int turn_ = 0;
   Table lines_, home_;

@@ -49,8 +49,9 @@ class AirColumn:
     delays: np.ndarray                  # [valves], samples, homeward
     length: float                       # m: way of the sound where it gets steeper
 
-    def constants_for(self, lip_width, brassiness):
-        c = self.constants.copy()
+    def constants_for(self, lip_width, brassiness, roundness=0.0):
+        """roundness: m Hz, times the frequency of the lips."""
+        c = np.r_[self.constants, roundness]
         c[kernel.LIP_WIDTH] = lip_width
         c[kernel.STEEPENING] = STEEP * brassiness * self.length / (acoustics.RHO * acoustics.C ** 3) * FS / kernel.SEGMENTS
         return c
@@ -90,7 +91,7 @@ def design(bore, extras, fittings=({},), states=None):
             window = np.hanning(taps + 2)[1:-1]
             heard -= heard.sum() * window / window.sum()
         horn.append(_padded(heard, longest[1]))
-    c = np.zeros(kernel.CONSTANTS)
+    c = np.zeros(kernel.ROUNDNESS)              # which is left to the player
     c[kernel.COMPLIANCE], c[kernel.INERTANCE] = bore.compliance, bore.inertance
     c[kernel.FIRST_IMPEDANCE] = acoustics.RHO * acoustics.C / area[0]
     c[kernel.SEGMENT_DELAY] = outward / step / kernel.SEGMENTS
