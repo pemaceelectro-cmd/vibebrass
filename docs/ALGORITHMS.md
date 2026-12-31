@@ -1,6 +1,7 @@
 # How the instruments work
 
-All figures were measured on this code on 2026-12-30, on a cloud machine with 4 cores. The lips and the levels
+All figures were measured on this code on 2026-12-30, on a cloud machine with 4 cores. The timbre and the slurs were set again on 2026-12-31, and so were the figures
+about them. The lips and the levels
 were set by measurement; the trumpet was then listened to and its slurs corrected. The staccatos of the trombones were corrected in the same way.
 Nobody had listened to the tuba when this was written.
 
@@ -14,7 +15,7 @@ One player is one loop at 96 kHz (`python/vibebrass/dsp/brass_kernel.py`).
 
 | Part | Model |
 |---|---|
-| Lips | One mass on a spring, opened by the pressure of the mouth. Flow after Bernoulli |
+| Lips | One mass on a spring, opened by the pressure of the mouth. They are round: a small opening is also narrow. Flow after Bernoulli |
 | Cup and throat | A compliance and an inertance, solved together with the flow, without a delay |
 | Backbore and leadpipe | 86 short cylinders, one sample of travel each. Waves scatter where the radius changes |
 | Tube | A delay line each way. On the way out the crests travel faster than the troughs: this makes loud notes brassy |
@@ -31,15 +32,24 @@ The first resonance stays far too low, as on a real trumpet. The tube is 45 mm l
 
 The dimensions are plausible ones, not those of a measured instrument.
 
+## Timbre
+
+The spectra were compared with 455 notes of real instruments, pp, mf and ff, from [TinySOL](https://zenodo.org/records/3685367) (Ircam, CC BY 4.0): trumpet, horn, trombone and bass tuba. Nothing of it is in the program.
+
+With lips that open at once over their whole width, the soft notes of the horn, the trombones and the tuba had 15 to 20 dB too much between 1.5 and 4 kHz; the trumpet was close. The opening of round
+lips is `width · y² / (y + r)`, with `y` its height and `r` 0.1 to 0.25 mm at B flat 3 (`Lips.roundness`), less for higher notes, which use less of the lips. It closes softly instead of at once, and the
+treble of soft notes goes down. The difference is now usually 5 to 10 dB or less. Loud notes, whose treble is made by the tube, change little; those of the horn and the trombones are still somewhat bright.
+The notes of TinySOL were recorded in a room and close to the bell, so a few dB mean nothing.
+
 ## Calibration
 
 The lips follow one rule for every note (`Lips` in `model/instrument.py`): a mass that falls with the pitch, and a frequency that is 79 % of that
 of the note at pp and 72.5 % at ff. For each of the 33 notes and 5 dynamics, `calibration/notes.py` then finds two numbers: the pressure of
 the mouth that gives the wanted level, and `trim`, the small change of length that gives the wanted pitch.
 
-- Every trial starts from silence, and the note must also come when the lips rise to it from below. Four high notes (81 to 84) needed lips set 2 to 4 % higher for that.
-- Result, E3 to C6, pp to ff: pitch within 1 cent, level within 0.3 dB. Pressures from 0.9 to 6.7 kPa, trims from -75 to +16 cents.
-- Median centre of the spectrum: 750 Hz at pp, 1000 Hz at mf, 2350 Hz at ff.
+- Every trial starts from silence, and the note must also come when the lips rise to it from below, and when they come down from 2 % too high: a loud attack could throw a few high notes a semitone up. Five high notes (78 and 81 to 84) needed lips set 2 to 4 % higher for that.
+- Result, E3 to C6, pp to ff: pitch within 1 cent, level within 0.3 dB. Pressures from 1 to 6.9 kPa, trims from -62 to +31 cents.
+- Median centre of the spectrum: 770 Hz at pp, 1060 Hz at mf, 2350 Hz at ff.
 - It takes 17 s.
 
 `trim` is large for the lowest notes. A real player does this with the embouchure; here the tube gives it, which is simpler and always lands on the note.
@@ -58,16 +68,25 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
 - **Attacks.** By itself a low note takes up to 0.3 s to build up, since it grows from almost nothing. The lips therefore start by buzzing at the pitch of the note,
   as a player does without the instrument: their opening at rest swings for a few periods, until the tube answers. They also part from closed.
   There is very little extra breath at the start (`push`), and the lips lose as much energy as later: more help of that kind makes a loud and bright burst, heard as a click. Time to
-  80 % of the level, mf: 42 ms at most (E3), 38 ms on C4, 19 ms on B flat 4, 11 ms on C6. On every instrument, the highest pulse of the start is less than 4.5 dB above the held note,
+  80 % of the level, mf: 66 ms at most (E3), 36 ms on C4, 21 ms on B flat 4, 12 ms on C6. On every instrument, the highest pulse of the start is less than 4.7 dB above the held note,
   and less than 3.3 dB in nine notes out of ten. A legato phrase starts more softly and a little later.
 - **Short notes** last at least the time that they need to speak, or their written length. Staccato and staccatissimo reach the level of normal notes, within
   2.5 dB, and accents are about 2.5 dB louder. They take more breath from beginning to end (`weight`), not only at the start.
 - **Slurs.** When the harmonic changes, the lips buzz on the new note and the valves fade from one length to the other. When it does not, the length glides instead: two lengths
-  heard at once can cancel the harmonic that the lips hold. All 1272 slurs of up to an octave, at p and f, reach the right note. The breath eases at the change, by a
-  fifth or, when the harmonic changes, by half, and comes back over 40 ms; the buzz grows over 10 ms, and is weaker when soft. A slight dip between two notes is wanted, on
-  every instrument: a stronger or sudden buzz fills it, but the new note then sounds tongued, and its first pulses stand out of the wave as a click. The level dips by 8 dB in the
-  middle slur, and stays more than 6 dB down for 9 ms there, 17 ms in one slur out of ten and 53 ms in the worst. One new note in ten starts more than 0.7 dB louder than it goes on,
-  2 dB in the worst. Notes less than 1 ms apart touch.
+  heard at once can cancel the harmonic that the lips hold. The breath eases at the change and comes back over 20 to 80 ms.
+  The buzz takes over from the swing that the lips have at that instant (`BUZZ` in `dsp/brass_kernel.py`, `Leap.lead`). It used to start anywhere in that swing, and when it was against it the lips
+  stopped: the same slur left a hole of 0 to 0.1 s by chance. Each instrument has its leaps (`LEAPS` in `performance/player.py`), apart for steps, wider intervals, and those that touch the 2nd harmonic.
+  They were set by a search over the slurs of each kind, for few holes, few pulses that stand out, and a dip of 3 dB at least: a slight dip between two notes is wanted, on
+  every instrument, since a stronger buzz fills it but the new note then sounds tongued. Of a third of the slurs of 1 to 12 semitones, half of them p and half between mf and f:
+
+  | | Middle dip | More than 6 dB down: one in ten, worst | Slurs of more than 40 ms | A pulse stands out by: one in ten, worst |
+  |---|---|---|---|---|
+  | Trumpet | 4.5 dB (6.8) | 11, 34 ms (15, 49) | 0 of 262 (1) | 1.3, 4.0 dB (1.4, 3.5) |
+  | Tenor trombone | 6.6 dB (7.6) | 25, 83 ms (40, 102) | 16 of 318 (32) | 1.9, 7.3 dB (1.5, 5.7) |
+  | Bass trombone | 6.6 dB (7.5) | 25, 70 ms (40, 101) | 14 of 308 (31) | 1.6, 5.0 dB (1.9, 7.0) |
+  | Horn | 5.3 dB (6.8) | 14, 88 ms (44, 223) | 6 of 364 (37) | 1.0, 4.8 dB (0.8, 2.2) |
+  | Tuba | 7.3 dB (7.8) | 31, 55 ms (56, 155) | 16 of 286 (47) | 1.0, 3.2 dB (0.9, 7.0) |
+  In brackets, before. The highest pulses are those of the tenor trombone, when the slide alone goes up in the low notes: the tube that shortens makes them swell. Notes less than 1 ms apart touch.
 - **Vibrato.** On the wheel, zero by default, or automatic on notes longer than half a second.
 - **Noises.** Breath (turbulence that follows the flow) and valves (a small synthetic knock, 48 dB at 1 m), both adjustable.
 - **Brightness.** A shelf of ±7 dB above 2 kHz on what is heard. The deeper settings, lip frequency and brassiness, are in the preset and ask for a new calibration.
@@ -93,15 +112,15 @@ A tenor with one thumb valve (F) and a bass with two (F, G flat, and D with both
   The part of the slide that is out does not make the wave steeper; the low positions are therefore a little less brassy than they should be.
 - **Positions.** Each note takes the harmonic and valves that move the slide the least, a valve being worth two semitones. The 7th harmonic is used, in short positions.
   `slide_use` is how much of the error of a harmonic the slide corrects: 80 %, by assumption. All the way in it cannot: D4 and D5 stay 14 cents flat.
-- **Calibration.** Tenor C2 to D5, bass B flat 1 to B flat 4, pp to ff, all within 1.2 cents and 0.5 dB. The other ways to play each note, with one valve
-  at most, are calibrated as well, for the glissandos: 6 of them do not speak and are not used. Pressures from 0.9 to 6.6 kPa.
+- **Calibration.** Tenor C2 to D5, bass B flat 1 to B flat 4, pp to ff. The other ways to play each note, with one valve
+  at most, are calibrated as well, for the glissandos. The lips are set a little higher than on the trumpet, 81 % at pp and 74 % at ff.
 - **Attacks.** Time to 70 % of the level: 45 ms in the middle case, 107 ms at most (B flat 1).
 - **Glissando.** A note marked `glissando` slides to the next one, which must touch it, and arrives when that one starts. Both are played on one harmonic with the same valves, so
   an interval of more than six semitones is impossible, and some smaller ones are too, as on the real instrument. The first note is then slurred to the second, and
   `Player.broken_glissandos` reports it. The level dips by 3.5 dB at most.
 - **Slurs.** When only the slide moves, it takes 60 ms and 90 ms more per metre of tube, while the breath eases: a short smear remains. Leaps have their own settings
-  (`SLIDE_LEAPS` in `performance/player.py`), softer in a scale. The level dips by 7 dB in the middle slur. In a slurred scale of two octaves nothing stands out by more than 3 dB, and holes stay under 20 ms. Wide slurs in the
-  low register are the weak point: the level can stay 6 dB down for about 0.1 s, and a few low notes swell by 4 to 7 dB when the slide shortens. When only a valve moves, the lips do not buzz and the lengths take 60 ms to
+  (`SLIDE_LEAPS` in `performance/player.py`). In a slurred scale of two octaves nothing stands out by more than 3 dB, and holes stay under 30 ms. The low register is the
+  weak point: the level can stay 6 dB down for 0.08 s, and a few low notes swell by 4 to 7 dB when the slide shortens. When only a valve moves, the lips do not buzz and the lengths take 60 ms to
   fade: faster, one pulse stood out by up to 9 dB.
 - **Noise.** The slide makes a soft breeze that follows its speed, 34 dB at 1 m; the valves knock.
 - **Load.** About 4 % of a core for one player, without the room.
@@ -122,9 +141,9 @@ Three valves and a thumb valve between the F and B flat sides (`HornInstrument` 
 - **Calibration.** B1 to F5 open and F3 to C5 stopped, pp to ff, within 2 cents and 0.5 dB. Pressures of the open notes from 0.6 to 7 kPa. It takes one minute. Some high notes do not
   come by themselves when the lips rise to them: a slur needs the buzz of the lips, as below.
 - **Attacks.** Time to 70 % of the level: 40 ms in the middle case, 0.1 s at most.
-- **Slurs.** All those tested reach the note. Lengths glide or fade according to the case (`HORN_LEAPS` in `performance/player.py`). The level dips by 6 dB in the middle slur. In a slurred scale of two octaves, over 24
-  performances, no pulse stands out by more than 3.5 dB and no hole lasts more than 50 ms. The weak point is between A flat 2 and D3, where the level can stay low for 0.1 to 0.15 s,
-  and a few slurs, where a pulse can stand out by 4 dB.
+- **Slurs.** All those tested reach the note. Lengths glide or fade according to the case (`HORN_LEAPS` in `performance/player.py`). In a slurred scale of two octaves, over 6
+  performances, no pulse stands out by more than 3 dB and no hole lasts more than 60 ms. The weak point is between B2 and E flat 3, where the level can stay low for 0.09 s,
+  and a few slurs, where a pulse can stand out by 5 dB.
 - **Place.** The bell points away from the listener: `in_room(..., backward=True)` sends a duller sound to the direct path. How much duller is an assumption.
 
 ## Tuba
@@ -139,8 +158,7 @@ A contrabass in B flat with four valves (`TubaInstrument` in `model/instrument.p
 - **Lips.** Much heavier for the low notes than for the high ones (mass in 1/f^1.6), wide (25 mm), and with little loss (quality 16).
 - **Calibration.** D1 to C4, pp to ff, within 1.2 cents and 0.3 dB. Each trial lasts 1.3 s: with 0.7 s the low notes had not reached their level and the search failed.
 - **Attacks.** Below F sharp 2, 70 % of the level is reached after 0.08 to 0.2 s, for few periods fit in less; the slowest are B1 and C2, on the 3rd harmonic with many valves. High notes take 30 to 50 ms.
-- **Slurs** (`TUBA_LEAPS` in `performance/player.py`). Clicks were avoided first, and small holes left, which the listener preferred. On the same harmonic the lips do not buzz.
-  In slurred scales nothing stood out by more than 4 dB. The slur from B flat 1 to C2 leaves a hole of about 60 ms in a scale; of 150 slurs of up to an octave tried alone, one in ten had a hole of more than 40 ms, 180 ms in the worst.
+- **Slurs** (`TUBA_LEAPS` in `performance/player.py`). Clicks were avoided first, and small holes left, which the listener preferred. In slurred scales nothing stands out by more than 3.5 dB.
 - **Load.** About 17 % of a core for one player, without the room: four times a trombone. The long response of the bell is the reason, and could be computed in blocks.
 
 ## Mutes
@@ -256,8 +274,8 @@ A change of one mute leaves the open notes and the other mutes as they are. The 
 `live/player.py` uses the rules and the numbers of `performance/player.py`, 5 ms at a time at most, without knowing what comes next. Against it, over the range of the trumpet, the tenor trombone, the horn and the tuba:
 
 - held notes are within 35 cents, and the slurs of 1 to 12 semitones all arrive on their note;
-- the dip of a slur is close to that of the reference: in the middle case 0.3 dB (0.4 in the reference) for the trumpet, 1.2 (1.1) for the horn, 3.5 (1.8) for the tenor trombone and 4.9 (4.9) for the tuba.
-  The deepest are those of the low notes, 15 to 18 dB, in both.
+- the dip of a slur at mf is that of the reference: in the middle case 4.4 dB (4.4 in the reference) for the trumpet, 6.7 (6.6) for the tenor trombone and 7.1 (7.7) for the tuba.
+  The deepest are 13 to 22 dB, in both.
 
 It departs from it where the future is missing: the tongue stops a note for 15 ms before the next one, a staccato lasts 0.13 s and a staccatissimo 0.07 s or the time to speak, and a release begins with the key.
 Two lengths of tube that fade into each other cannot be joined by a third: a faster note waits for the end of the fade, 60 ms at most. With blocks of 256 samples at 48 kHz, the load is 10 to 20 % of a core, and 25 to 38 % for the tuba.

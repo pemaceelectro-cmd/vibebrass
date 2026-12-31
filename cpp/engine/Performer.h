@@ -117,7 +117,7 @@ private:
     int row = 0;
     long long start = 0;                               // hop
     bool slurred = false, stopping = false;
-    double frequency = 0, buzz = 0, buzzTime = 1, buzzRise = 1, push = 0, weight = 0, ease = 0, easeBack = 1;
+    double frequency = 0, buzz = 0, buzzTime = 1, buzzRise = 1, buzzLead = 0, push = 0, weight = 0, ease = 0, easeBack = 1;
     double lips = 0;                                   // s, for them to change note
     double before[4] = {};                             // pressure and lips of the note before a slur
     const Curve *approach = nullptr, *leave = nullptr;
@@ -132,7 +132,7 @@ private:
     double fade = 0, glide = 0, old = 0;               // s; s for the length, 0 when it is there at once; samples
   };
   struct Leap {
-    double buzz, ease, tube, lips, rise = 0.010, back = 0.040, louder = 0.25;
+    double buzz, ease, tube, lips, rise = 0.010, back = 0.040, louder = 0.25, lead = 0.0;
   };
   struct Change {
     bool same, gliding, eased;

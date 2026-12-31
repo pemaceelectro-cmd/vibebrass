@@ -98,6 +98,7 @@ class _Sound:
     buzz: float
     buzz_time: float
     buzz_rise: float
+    buzz_lead: float                    # turns, see `Leap.lead`
     push: float
     weight: float
     ease: float
@@ -127,7 +128,7 @@ class LivePlayer:
         self.kit, self.tables = kit, shared or tables(kit)
         i = self.instrument = kit.instrument
         self.player = Player(i, kit.calibration, Style())
-        self.voice = Voice(i.air, i.lips.width, i.brassiness)
+        self.voice = Voice(i.air, i.lips.width, i.brassiness, roundness=i.lips.roundness)
         self.rng = np.random.default_rng(3)
         self.want = {"breath": MEDIUM, "vibrato": 0.0, "automatic vibrato": 0.0, "vibrato rate": 0.5, "brightness": 0.5, "hand": 0.0, "bend": 0.0}
         self.at = dict(self.want)
@@ -266,7 +267,7 @@ class LivePlayer:
         else:
             buzz, lasts, ease, back = help_ * a.buzz * self.strength, BUZZ_TIME, 0.0, EASE_BACK
         before = self.ungated, *(self.last[k] for k in (kernel.LIP_FREQUENCY, kernel.LIP_OPENING, kernel.LIP_MASS))
-        self.sound = _Sound(note, row, now, slurred, i.frequency(note.pitch, style.equal, row), buzz, lasts, leap.rise,
+        self.sound = _Sound(note, row, now, slurred, i.frequency(note.pitch, style.equal, row), buzz, lasts, leap.rise, leap.lead,
                             0.0 if note.stopped else help_ * a.push * self.strength, 0.0 if note.stopped else a.weight, ease, back, lips, before, approach)
         drop, was = i.ways[row][2], None if self.held is None else i.ways[self.held[0]][2]
         if self.quiet > QUIET * RATE or approach is not None or self.held is None:
@@ -340,7 +341,7 @@ class LivePlayer:
         c = np.empty((kernel.CONTROLS, n + 1))
         c[:] = self.last[:, None]
         if s is None:
-            c[kernel.MOUTH, 1:] = 0.0
+            c[kernel.MOUTH, 1:] = c[kernel.BUZZ, 1:] = 0.0
             self.quiet += n
             for name in self.at:
                 self._ramp(name, n)
@@ -399,8 +400,12 @@ class LivePlayer:
         turns = s.turns + np.cumsum(s.frequency * 2 ** (np.broadcast_to(bend, n) / 12)) / RATE
         s.turns = turns[-1] % 1.0
         buzz = s.buzz * np.exp(-since / s.buzz_time)
+        if self.t == s.start:
+            c[kernel.BUZZ, 0], c[kernel.BUZZ_FREQUENCY, 0] = 0.0, s.frequency     # the kernel then looks where the lips are
+        c[kernel.BUZZ, 1:] = 0.0
         if s.slurred:
-            buzz = buzz * _smooth(since / s.buzz_rise)
+            c[kernel.BUZZ, 1:], c[kernel.BUZZ_LEAD], buzz = buzz * _smooth(since / s.buzz_rise), s.buzz_lead, 0.0
+            c[kernel.BUZZ_FREQUENCY, 1:] = s.frequency * 2 ** (np.broadcast_to(bend, n) / 12)
             gate = 1 - s.ease * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / s.ease_back)
         else:
             gate = _smooth(since / ARTICULATIONS[s.note.articulation].attack) * (

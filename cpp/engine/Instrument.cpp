@@ -72,15 +72,16 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file) {
   valveNoise = f.number("play/valve_noise_db");
   slideNoise = f.number("play/slide_noise_db");
   unaided = f.number("play/unaided", 0.7);
-  const auto l = numbers("play/lips", 7);
-  lips = {l[0], l[1], l[2], l[3], l[4], l[5], l[6]};
+  const auto l = numbers("play/lips");
+  if (l.size() != 7 && l.size() != 8) wrong("play/lips");
+  lips = {l[0], l[1], l[2], l[3], l[4], l[5], l[6], l.size() == 8 ? l[7] : 0.0};         // files of before the round lips have 7
 
   // Air column.
   const auto c = numbers("air/constants", 9), scatter = numbers("air/scatter"), bells = numbers("air/bells"), horn = numbers("air/horn"), delays = numbers("air/delays");
   const auto states = integers("air/states", delays.size()), reach = integers("air/reach", 2 * horn.shape(0));
   const std::size_t routes = delays.size();
   if (bells.dimensions() != 2 || horn.dimensions() != 2 || bells.shape(0) != routes || bells.shape(1) % 8 || horn.shape(1) % 8) wrong("air/bells");
-  air.compliance = c[0], air.inertance = c[1], air.firstImpedance = c[2], air.lipWidth = lips.width;
+  air.compliance = c[0], air.inertance = c[1], air.firstImpedance = c[2], air.lipWidth = lips.width, air.roundness = kReference * lips.roundness;
   air.steepening = kSteep * f.number("play/brassiness", 1.0) * f.number("air/length") / (kAirDensity * kSoundSpeed * kSoundSpeed * kSoundSpeed) * kEngineRate / kSegments;
   air.segmentDelay = c[5], air.throatArea = c[7];
   air.routesApart = static_cast<int>(c[8]);

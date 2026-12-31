@@ -38,6 +38,7 @@ class Lips:
     quality: float = 12.0
     width: float = 0.012                # m
     mass_slope: float = 1.0             # above 1: heavier lips for the low notes, lighter ones for the high notes
+    roundness: float = 0.0              # m, for lips that resonate at REFERENCE Hz, in 1/f: an opening lower than this is also narrower. Soft notes get smoother
 
     REFERENCE = 233.08
 

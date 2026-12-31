@@ -2,7 +2,7 @@
 
 The lips follow one rule for all notes (model/instrument.py). They sound above the resonance of the tube, more or less from one note to
 another: `trim`, in cents, is what the player does about it, with the embouchure and the tuning slide. Each trial plays the note
-from silence, and must also come from the harmonic below, so a setting that is kept is one that speaks.
+from silence, and must also come from the harmonic below and from a little too high, so a setting that is kept is one that speaks.
 
 With a mute the search starts from the setting of the open note. A plunger moves during a note, which the breath does not follow: it keeps the
 pressure of the open note, and only the pitch is sought.
@@ -26,8 +26,10 @@ HELD = 0.3                              # s, the end of a trial, which is measur
 TRIALS = 14
 PITCH_CENTS, LEVEL_DB = 1.0, 0.3        # good enough
 SLUR_CENTS = 10.0
-LIFTS = (0.0, 0.02, 0.04, 0.06, -0.02, 0.08, 0.10, 0.03, 0.05)     # tried in turn
-MUTED_LIFTS = (0.0, 0.02, 0.01, 0.03, 0.04, 0.06, -0.01, -0.02, 0.05, 0.08, 0.10)      # after that of the open note
+TOO_HIGH = 1.02                         # the lips must also come down to the note from there: otherwise a loud attack can throw them to the harmonic above
+LIFTS = (0.0, 0.02, 0.04, 0.06, -0.01, -0.02, 0.07, 0.08, 0.10, 0.03, 0.05, 0.12)     # tried in turn
+TUBA_LIFTS = (0.0, 0.02, 0.04, 0.06, -0.02, *LIFTS[6:])       # its slurs click less so
+MUTED_LIFTS = (0.0, -0.02, 0.02, -0.03, 0.01, 0.03, 0.04, 0.06, -0.01, 0.05, 0.08, 0.10, -0.05)      # after that of the open note
 WORST_CENTS, WORST_DB, LARGEST_TRIM, LARGEST_STEP = 3.0, 1.0, 120.0, 60.0     # a note beyond these is on another harmonic, or does not hold
 
 
@@ -77,7 +79,7 @@ def held_controls(instrument, row, layer, pressure, trim, seconds, equal=0.0, no
 
 
 def play(instrument, row, layer, pressure, trim, seconds=None, **kw):
-    voice = Voice(instrument.air, instrument.lips.width, instrument.brassiness)
+    voice = Voice(instrument.air, instrument.lips.width, instrument.brassiness, roundness=instrument.lips.roundness)
     return voice.render(*held_controls(instrument, row, layer, pressure, trim, seconds or instrument.settling, **kw))
 
 
@@ -117,7 +119,7 @@ def _off_after_slur(instrument, row, layer, found, lift, other=0.9):
     controls, route = held_controls(instrument, row, layer, found[0], found[1], instrument.settling, lift=lift)
     t = np.arange(controls.shape[1]) * kernel.HOP / FS
     controls[kernel.LIP_FREQUENCY] *= other ** np.clip(1 - (t - 0.3) / 0.02, 0, 1)
-    cup = Voice(instrument.air, instrument.lips.width, instrument.brassiness).render(controls, route)[1]
+    cup = Voice(instrument.air, instrument.lips.width, instrument.brassiness, roundness=instrument.lips.roundness).render(controls, route)[1]
     f = _frequency(instrument, row)
     heard, steady = measure.pitch(cup[-int(0.2 * FS):], FS, f)
     return abs(measure.cents(max(heard, 1.0), f)) if steady > 0.9 else np.inf
@@ -127,7 +129,7 @@ SILENT = (0.0,) * 6                     # a setting that does not speak
 
 
 def _attempt(instrument, row, lift, layers, start=None):
-    """(settings of each layer, cents by which a slur misses it), or None. start: the settings of the same way without a mute."""
+    """(settings of each layer, cents by which it is missed from another pitch), or None. start: the settings of the same way without a mute."""
     settings, pressure, trim = [], 1200.0, -20.0
     plunger = start is not None and len(instrument.mutes[instrument.fitting(instrument.ways[row][2])[0]].openings) > 1
     for layer in layers:
@@ -141,18 +143,19 @@ def _attempt(instrument, row, lift, layers, start=None):
             return None
         settings.append(found)
         pressure, trim = found[0] * 1.5, found[1]
-    return settings, max(_off_after_slur(instrument, row, layer, found, lift) for layer, found in zip(layers, settings))
+    return settings, max(_off_after_slur(instrument, row, layer, found, lift, other) for layer, found in zip(layers, settings) for other in (0.9, TOO_HIGH))
 
 
-def _lifts_for(first, most):
-    return (*first, *(lift for lift in (LIFTS if not first else MUTED_LIFTS) if lift not in first))[:most]
+def _lifts_for(instrument, first, most):
+    usual = MUTED_LIFTS if first else TUBA_LIFTS if instrument.kind == "tuba" else LIFTS
+    return (*first, *(lift for lift in usual if lift not in first), *(lift + d for lift in first for d in (0.005, 0.010)))[:most]
 
 
 def settle(instrument, row, layers=range(len(LAYERS)), bare=None):
     """(settings of each layer, lift) of one way, or None if it does not speak. bare: what this gave for the same way without a mute."""
     start, first = (bare[0], (bare[1],)) if bare else (None, ())
     near = []
-    for lift in _lifts_for(first, 3 if bare and instrument.bare(row)[0] >= len(instrument.notes) else None):
+    for lift in _lifts_for(instrument, first, 4 if bare and instrument.bare(row)[0] >= len(instrument.notes) else None):
         if (found := _attempt(instrument, row, lift, layers, start)) is not None:
             if found[1] < SLUR_CENTS:
                 return found[0], lift

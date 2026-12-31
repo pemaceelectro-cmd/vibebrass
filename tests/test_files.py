@@ -43,6 +43,13 @@ def test_a_wrong_preset_is_refused(library, path, value, message):
         library.build(doc)
 
 
+def test_a_preset_of_before_the_round_lips_is_as_it_was(library):
+    doc = library.load("instrument", "trumpet_bb")
+    assert library.build(doc).lips.roundness > 0
+    del doc["parameters"]["lips"]["roundness_m"]
+    assert library.build(doc).lips.roundness == 0
+
+
 def test_saving_a_copy_but_never_over_the_factory(library):
     doc = library.load("instrument", "trumpet_bb")
     with pytest.raises(PresetError, match="protected"):

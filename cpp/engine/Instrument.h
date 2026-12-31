@@ -43,7 +43,7 @@ enum class Bending { Scoop, Rip, Fall, Doit, Count };
 constexpr double kBendings[] = {-2.0, -9.0, -7.0, 5.0};          // semitones
 
 struct Lips {
-  double soft, loud, mass, tension, quality, width, slope;
+  double soft, loud, mass, tension, quality, width, slope, roundness;
   struct Setting {
     double frequency, opening, mass;
   };

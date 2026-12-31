@@ -36,13 +36,14 @@
       "bell_flare": 0.831
     },
     "lips": {
-      "ratio_soft": 0.79,
+      "ratio_soft": 0.8,
       "ratio_loud": 0.725,
       "mass_kg_per_m2": 5.9,
       "tension": 0.25,
       "quality": 16.0,
       "width_m": 0.014,
-      "mass_slope": 1.35
+      "mass_slope": 1.35,
+      "roundness_m": 0.0002
     },
     "sound": {
       "brassiness": 1.0,

@@ -42,7 +42,8 @@
       "tension": 0.25,
       "quality": 12.0,
       "width_m": 0.012,
-      "mass_slope": 1.0
+      "mass_slope": 1.0,
+      "roundness_m": 0.0002
     },
     "sound": {
       "brassiness": 1.0,

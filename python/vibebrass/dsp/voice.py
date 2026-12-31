@@ -6,10 +6,12 @@ import numpy as np
 from . import brass_kernel as kernel
 from .air_column import FS
 
+REFERENCE = 233.08
+
 
 class Voice:
-    def __init__(self, air, lip_width, brassiness, seed=1):
-        self.air, self.constants = air, air.constants_for(lip_width, brassiness)
+    def __init__(self, air, lip_width, brassiness, seed=1, roundness=0.0):
+        self.air, self.constants = air, air.constants_for(lip_width, brassiness, REFERENCE * roundness)
         self.seed = seed
         self.reset()
 

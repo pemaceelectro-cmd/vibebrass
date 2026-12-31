@@ -25,18 +25,21 @@ HOP = 16                    # samples between two values of the controls
 SEGMENTS = 4                # of the outward tube: the speed is corrected once in each
 LINE = 4096                 # samples, power of two
 # Rows of the controls. DELAY_A and DELAY_B: homeward delay in samples; FADE goes from A (0) to B (1).
+# BUZZ: of the lips under a slur, the share by which their opening at rest swings, BUZZ_FREQUENCY times per second. It takes over from the swing that the lips
+# have when BUZZ was last 0, BUZZ_LEAD turns ahead: a buzz against that swing would stop the note instead of helping it.
 # PLACE_A and PLACE_B: of a plunger, from 0 (closed, the bells that the route names) to the last of the places that are computed.
-MOUTH, LIP_FREQUENCY, LIP_OPENING, LIP_MASS, LIP_Q, DELAY_A, DELAY_B, FADE, BREATH, PLACE_A, PLACE_B = range(11)
-CONTROLS = 11
-# Physical constants of an instrument.
-COMPLIANCE, INERTANCE, FIRST_IMPEDANCE, LIP_WIDTH, STEEPENING, SEGMENT_DELAY, DENSITY, THROAT_AREA, ROUTES = range(9)
-CONSTANTS = 9               # ROUTES: from a bell to the same with the next place of the plunger
-Y, V, FLOW, NOISE = range(4)
+MOUTH, LIP_FREQUENCY, LIP_OPENING, LIP_MASS, LIP_Q, DELAY_A, DELAY_B, FADE, BREATH, PLACE_A, PLACE_B, BUZZ, BUZZ_FREQUENCY, BUZZ_LEAD = range(14)
+CONTROLS = 14
+# Physical constants of an instrument. ROUTES: from a bell to the same with the next place of the plunger. ROUNDNESS: height of the opening under which it is
+# also narrower, times the frequency of the lips, m Hz.
+COMPLIANCE, INERTANCE, FIRST_IMPEDANCE, LIP_WIDTH, STEEPENING, SEGMENT_DELAY, DENSITY, THROAT_AREA, ROUTES, ROUNDNESS = range(10)
+Y, V, FLOW, NOISE, CUP, MIDDLE, SINCE, PERIOD, TURN = range(9)         # state of the lips. SINCE: samples since they went up through their MIDDLE
+MIDDLE_TIME = 0.01          # s
 
 
 def new_state(cells, taps):
     """(position, noise generator), lips, two waves of the mouthpipe, outward lines, homeward line, history of the bell."""
-    return (np.array([0, 88172645463325252], np.int64), np.zeros(5), np.zeros((2, cells)), np.zeros((SEGMENTS, LINE)), np.zeros(LINE),
+    return (np.array([0, 88172645463325252], np.int64), np.zeros(9), np.zeros((2, cells)), np.zeros((SEGMENTS, LINE)), np.zeros(LINE),
             np.zeros(2 * taps))
 
 
@@ -67,10 +70,12 @@ def process(out, mouthpiece, start, count, controls, route, constants, scatter, 
     dt, apart_by = 1 / fs, int(constants[ROUTES])
     c_cup, inertance, z1 = constants[COMPLIANCE], constants[INERTANCE], constants[FIRST_IMPEDANCE]
     width, steep, segment, rho = constants[LIP_WIDTH], constants[STEEPENING], constants[SEGMENT_DELAY], constants[DENSITY]
+    roundness = constants[ROUNDNESS]
     noise_gain = 0.5 * rho / constants[THROAT_AREA] ** 2
     taps, cells = bells.shape[1], waves.shape[1]
     there, back = waves[0], waves[1]
-    p, seed, bernoulli = lips[4], pos[1], np.sqrt(2 / rho)
+    p, seed, bernoulli = lips[CUP], pos[1], np.sqrt(2 / rho)
+    middle, since, period, turn, follow = lips[MIDDLE], lips[SINCE], lips[PERIOD], lips[TURN], dt / MIDDLE_TIME
     y, v, flow, hiss = lips[Y], lips[V], lips[FLOW], lips[NOISE]
     q = 1 / (1 + dt / inertance * z1)
     now, step, apart = np.zeros(CONTROLS), np.zeros(CONTROLS), np.zeros(cells)
@@ -84,13 +89,23 @@ def process(out, mouthpiece, start, count, controls, route, constants, scatter, 
         n = pos[0]
         w = n & (LINE - 1)
         # Lips.
-        omega = 2 * np.pi * now[LIP_FREQUENCY]
-        force = (now[MOUTH] - p) / now[LIP_MASS] - omega / now[LIP_Q] * v - omega * omega * (y - now[LIP_OPENING])
+        omega, opening, up = 2 * np.pi * now[LIP_FREQUENCY], now[LIP_OPENING], y > middle
+        if now[BUZZ] > 0:
+            turn += now[BUZZ_FREQUENCY] * dt
+            opening *= 1 + now[BUZZ] * np.sin(2 * np.pi * turn)
+        else:
+            turn = since / max(period, 1.0) + now[BUZZ_LEAD]
+        force = (now[MOUTH] - p) / now[LIP_MASS] - omega / now[LIP_Q] * v - omega * omega * (y - opening)
         if y < 0:                                       # the lips press on each other
             force -= 3 * omega * omega * y + omega * v
         v += dt * force
         y += dt * v
-        area = max(y, 0.0) * width
+        middle += follow * (y - middle)
+        since += 1
+        if y > middle and not up:
+            period, since = since, 0.0
+        # Round lips part from the middle: a small opening is also narrow. High notes use less of the lips.
+        area = y * y / (y + roundness / now[LIP_FREQUENCY]) * width if y > 0 else 0.0
         # Turbulence, stronger with the flow.
         seed ^= seed << 13
         seed ^= (seed >> 7) & 0x1FFFFFFFFFFFFFF
@@ -156,4 +171,5 @@ def process(out, mouthpiece, start, count, controls, route, constants, scatter, 
         pos[0] = n + 1
         for j in range(CONTROLS):
             now[j] += step[j]
-    lips[Y], lips[V], lips[FLOW], lips[NOISE], lips[4], pos[1] = y, v, flow, hiss, p, seed
+    lips[Y], lips[V], lips[FLOW], lips[NOISE], lips[CUP], pos[1] = y, v, flow, hiss, p, seed
+    lips[MIDDLE], lips[SINCE], lips[PERIOD], lips[TURN] = middle, since, period, turn
