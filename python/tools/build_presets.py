@@ -54,7 +54,7 @@ HORN = HornInstrument(
 
 # Contrabass tuba: fitted in the same way, from the usual sizes of one in B flat with a bore of 19.2 mm. The bell is taken from the end of the valves on.
 TUBA = TubaInstrument(
-    "tuba_bb", "Contrabass tuba in B flat",
+    "tuba_bb", "Tuba in B flat",
     Bore(cup_volume=18.1e-6, throat_radius=4.1e-3, throat_length=0.012, backbore_length=0.09, entry_radius=7e-3, leadpipe_length=0.8552,
          tube_radius=9.6e-3, tube_length=1.5698 + 0.25, bell_length=3.0964, bell_radius=0.205, bell_flare=0.8243),
     Lips(ratio_soft=0.78, ratio_loud=0.71, mass=2.2, quality=16.0, width=0.025, mass_slope=1.6), open_note=22, lowest=26, highest=60, slide_use=0.8, levels_db=(82.0, 88.0, 94.0, 100.0, 106.0),

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "type": "instrument",
   "id": "tuba_bb",
-  "name": "Contrabass tuba in B flat",
+  "name": "Tuba in B flat",
   "description": "Four valves. Notes as they sound.",
   "provenance": "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model",
   "parameters": {

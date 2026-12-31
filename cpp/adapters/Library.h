@@ -32,7 +32,7 @@ std::vector<Listed> listed(const std::filesystem::path& folder);
 /// Where a file that a session names is now: at its place, else in `folder` under the same name. Empty: nowhere.
 std::filesystem::path whereabouts(const std::filesystem::path& file, const std::filesystem::path& folder);
 
-/// Those of presets/ensembles, and a trumpet alone.
+/// Those of presets/ensembles, and each instrument alone.
 struct Offered {
   struct Seat {
     const char* file;                                  // without its suffix

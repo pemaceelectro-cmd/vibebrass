@@ -84,8 +84,13 @@ fs::path whereabouts(const fs::path& file, const fs::path& folder) {
 }
 
 const std::vector<Offered>& offered() {
+  const auto alone = [](const char* name, const char* file) { return Offered{name, {{file, 1}}, Layout::Line, 1.3, Hall::ChamberHall, 2.8, 1.8}; };
   static const std::vector<Offered> all = {
-      {"One trumpet", {{"trumpet_bb", 1}}, Layout::Line, 1.3, Hall::ChamberHall, 2.8, 1.8},
+      alone("One trumpet", "trumpet_bb"),
+      alone("One horn", "horn_double"),
+      alone("One tenor trombone", "trombone_tenor"),
+      alone("One bass trombone", "trombone_bass"),
+      alone("One tuba", "tuba_bb"),
       {"Three trumpets", {{"trumpet_bb", 1}, {"trumpet_bb", 2}, {"trumpet_bb", 3}}, Layout::Line, 1.2, Hall::ChamberHall, 2.8, 1.8},
       {"Four horns", {{"horn_double", 1}, {"horn_double", 2}, {"horn_double", 3}, {"horn_double", 4}}, Layout::Square, 1.3, Hall::ChamberHall, 2.8, 1.8},
       {"Two trombones", {{"trombone_tenor", 1}, {"trombone_bass", 2}}, Layout::Line, 1.6, Hall::ChamberHall, 2.8, 1.8},

@@ -8,7 +8,7 @@ It needs neither Python nor the presets, and the Python program never uses its e
 ## Use
 
 1. Run the installer. It brings the plug-ins, the application and the five instruments of VibeBrass.
-2. Put the plug-in on an instrument track. A trumpet is there. Choose an ensemble in the list at the top, or the instrument of each musician in the row below: "Open a file…" or a file dropped on a musician takes one of your own.
+2. Put the plug-in on an instrument track. A trumpet is there. Choose one instrument alone or an ensemble in the list at the top, or the instrument of each musician in the row below: "Open a file…" or a file dropped on a musician takes one of your own.
 3. Send each musician its MIDI channel. Those who share a channel play in unison, and *Unison* makes everyone play what the first musician is given, each in the octave that suits the instrument.
 
 "Export to plug-in…" in the Play tab of the editor writes your own instrument, calibrated and ready to play. **Files that were exported before the plug-in existed must be exported again**: it refuses them, because they lack what it cannot read in a preset.

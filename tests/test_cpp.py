@@ -298,7 +298,7 @@ def test_the_plugin_finds_the_instruments_and_offers_the_ensembles(built, tmp_pa
     (tmp_path / "broken.vbinst").write_bytes(b"nothing")
     lines = [line.split("|") for line in built("library", tmp_path, kind="checked").splitlines()]
     assert [x[1:] for x in lines if x[0] == "file"] == [
-        ["été.vbinst", "Contrabass tuba in B flat"], ["horn_double.vbinst", "Double horn in F and B flat"], ["broken.vbinst", "broken"]]
+        ["horn_double.vbinst", "Double horn in F and B flat"], ["été.vbinst", "Tuba in B flat"], ["broken.vbinst", "broken"]]
     library = Library()
     known = {}
     for name in [e.id for e in library.list("ensemble")]:
@@ -308,5 +308,8 @@ def test_the_plugin_finds_the_instruments_and_offers_the_ensembles(built, tmp_pa
                                  [f"{m['instrument']}:{m['channel']}" for m in p["musicians"]])
     offered = {x[1]: (("line", "square", "arc", "two_rows")[int(x[2])], float(x[3]), (None, "small_room", "chamber_hall", "concert_hall", "church")[int(x[4])],
                       float(x[5]), float(x[6]), x[7].split()) for x in lines if x[0] == "ensemble"}
-    assert offered.pop("One trumpet")[-1] == ["trumpet_bb:1"]
+    alone = {"One trumpet": "trumpet_bb", "One horn": "horn_double", "One tenor trombone": "trombone_tenor", "One bass trombone": "trombone_bass", "One tuba": "tuba_bb"}
+    assert sorted(alone.values()) == sorted(NAMES)
+    for name, file in alone.items():
+        assert offered.pop(name)[-1] == [f"{file}:1"]
     assert offered == known
