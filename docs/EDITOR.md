@@ -50,8 +50,8 @@ A controller reset (CC 121) puts the breath back in the middle.
 
 A live player does not know what comes next. A staccato so has a fixed length, and a fall or a doit begins when the key goes up. Notes that the instrument does not have are not played, and are named at the bottom.
 
-"Export to plug-in…" writes an [instrument file](INSTRUMENT_FILE.md) with every note and every mute.
-Ensembles are heard with ▶ Phrase or in the Score tab, not yet live.
+"Export to plug-in…" writes an [instrument file](INSTRUMENT_FILE.md) with every note and every mute, ready for [the plug-in](PLUGIN.md).
+Ensembles are heard with ▶ Phrase or in the Score tab; the plug-in plays them live.
 
 ## Score
 

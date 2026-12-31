@@ -624,8 +624,8 @@ void Room::chunk(const double* const* sources, double* const* out, int n, double
   classes_.clear();
   for (int s = 0; s < count; ++s) {
     writeLine(lines_[s], size, at_, sources[s], n);
-    const double field = positions_[static_cast<std::size_t>(s)].everywhere();
-    for (int i = 0; i < n; ++i) sum[i] += field * sources[s][i];
+    const double share = positions_[static_cast<std::size_t>(s)].everywhere();
+    for (int i = 0; i < n; ++i) sum[i] += share * sources[s][i];
   }
   // What each microphone gets, by class of reflection, the direct sound last; then to both outputs.
   const int mics = static_cast<int>(microphones_.size());
