@@ -42,6 +42,25 @@ def test_a_slur_does_not_depend_on_the_instant_of_the_change(name):
     assert holes.max() < 0.06 and np.median(np.ptp(holes, axis=1)) < 0.02
 
 
+@pytest.mark.parametrize("name, slurs", [("horn_double", ((58, 60), (62, 60), (65, 67), (60, 57))), ("tuba_bb", ((50, 48), (53, 51), (46, 44), (46, 48)))])
+def test_slurs_with_valves_are_those_of_a_player(name, slurs):
+    """The lips bend the end of the note before towards the next one, the sound gives way when a valve moves, and no two slurs are alike."""
+    instrument, calibration = FILES[name]
+    rows = [[instrument.ways[n - instrument.lowest][1] for n in pair] for pair in slurs]
+    assert sum(a == b for a, b in rows) >= 2
+
+    def one(item):
+        seed, (a, b) = item
+        x = Player(instrument, calibration, Style(seed=seed, breath_noise=0, valve_noise_db=-200)).render([Note(0, 0.6, a, 2, "legato"), Note(0.6, 0.6, b, 2)], tail=0)[0]
+        f = instrument.frequency(a)
+        early, late = (measure.cents(measure.pitch(x[int(t * FS):int((t + 0.03) * FS)], FS, f)[0], f) for t in (0.46, 0.565))
+        n = int(max(0.012, 1.5 / instrument.frequency(min(a, b))) * FS)
+        level = np.sqrt(np.convolve(x * x, np.ones(n) / n, "same"))
+        return (late - early) * np.sign(b - a), 20 * np.log10(level[int(0.57 * FS):int(0.7 * FS)].min() / min(level[int(0.48 * FS)], level[int(1.0 * FS)]))
+    bends, dips = np.moveaxis(np.array(run(one, [(seed, pair) for pair in slurs for seed in range(8)])).reshape(len(slurs), 8, 2), 2, 0)
+    assert np.median(bends) > 4 and -11 < np.median(dips) < -3.5 and np.median(np.std(dips, axis=1)) > 0.5
+
+
 @pytest.mark.parametrize("name", FILES)
 def test_round_lips_make_soft_notes_darker(name):
     """The same note at the same level, with lips that open at once over their whole width: as before, and too bright against real instruments."""

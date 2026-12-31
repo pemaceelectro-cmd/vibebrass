@@ -15,8 +15,8 @@ from ..dsp import brass_kernel as kernel
 from ..dsp.air_column import FS
 from ..dsp.voice import Voice
 from ..model.instrument import OutOfRange
-from ..performance.player import (ARTICULATIONS, BUZZ_TIME, CHANGE_TIME, EASE_BACK, EASE_TIME, FLAT_TIME, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
-                                  SLIDE_IN, SLIDE_WAVER, TOUCH_AHEAD, VALVE_IN, VALVE_OUT, Move, Note, Player, Segment, Style, _chance, _smooth, _wander, layer_of_controller, light_tongue, shelf_filter, slide_path, slide_scale)
+from ..performance.player import (ARTICULATIONS, BENDS, BUZZ_TIME, CHANGE_TIME, EASE_BACK, EASE_TIME, FLAT_TIME, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
+                                  SLIDE_IN, SLIDE_WAVER, TOUCH_AHEAD, Move, Note, Player, Segment, Style, _chance, _smooth, _wander, layer_of_controller, light_tongue, shelf_filter, slide_path, slide_scale)
 from .kit import OPEN
 
 SCOOP, RIP, FALL, DOIT = -2.0, -9.0, -7.0, 5.0      # semitones
@@ -35,7 +35,7 @@ AUTOMATIC = 12.0                        # cents, of the automatic one
 SMOOTH = {"breath": 0.012, "hand": 0.03}            # s, of the controls; 0.02 for the others
 LARGEST = 32                            # hops computed at once, 5 ms: the controls are updated at least this often
 SLIDE_OUT = 0.035                       # s: under a slur the slide leaves when the key goes down, and has to be quicker than with a written part
-LEAN_TIME = 0.018                       # s that the note before still sounds, bent by the slide that leaves, before another harmonic, or by the lips on a trumpet
+LEAN_TIME = 0.018                       # s that the note before still sounds, bent by the slide that leaves, before another harmonic, or by the lips on an instrument with valves
 TOUCH_LASTS = 0.040                     # s after which a valve no longer stops the breath
 TABLE = 40.0                            # s of the small variations, which then come back
 
@@ -217,7 +217,7 @@ class LivePlayer:
         change = now + int(LEAN_TIME * RATE)
         if self._crosses(row):
             self.lean = self.lean or (now, self.player._leaning(row, s.row)[0])
-        elif self.instrument.kind == "valved" and row != s.row:
+        elif self.instrument.kind in BENDS and row != s.row:
             if self.lean is None:
                 self.chance = _chance(self.rng)
                 same, *_, glide = self.player._change(row, note, self.held)
@@ -257,7 +257,7 @@ class LivePlayer:
             except OutOfRange:                          # the mute was changed meanwhile
                 note = None
             if note is not None and s.stop is None and self._may_slur(s, note):
-                self.wanted = _Wanted(note, row, True, self._lead(note, row) if self.instrument.kind == "valved" else self.t)
+                self.wanted = _Wanted(note, row, True, self._lead(note, row) if self.instrument.kind in BENDS else self.t)
                 return
         if self.wanted is not None:
             self.wanted.released = True
@@ -296,7 +296,7 @@ class LivePlayer:
         same, leap, gliding, eased, travel, glide = self.player._change(row, note, self.held)
         help_ = float(np.clip(c.rise[row, 2] / HELPED, 0.2, 1.0))
         flat = 0.0
-        if slurred and i.kind == "valved" and row != self.sound.row:
+        if slurred and i.kind in BENDS and row != self.sound.row:
             bent = self.player._bent(note, self.sound.note, same, _chance(self.rng) if self.chance is None else self.chance)
             glide, leap, flat = glide * bent.pace, replace(leap, ease=min(leap.ease * bent.ease, 0.8)), self.player._whole(row) * (2 ** (bent.flat / 1200) - 1)
         self.chance = None
@@ -470,7 +470,7 @@ class LivePlayer:
             gate = _smooth(since / ARTICULATIONS[s.note.articulation].attack) * (
                 1 + s.weight * (1 - 0.1 * s.note.layer) + s.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME))
         if self.touch is not None:
-            gate = gate * light_tongue((self.t + step - self.touch[0]) / RATE - TOUCH_AHEAD, self.touch[1], VALVE_IN, VALVE_OUT)
+            gate = gate * light_tongue((self.t + step - self.touch[0]) / RATE - TOUCH_AHEAD, self.touch[1], BENDS[i.kind].into, BENDS[i.kind].out)
         if s.stop is not None:
             gate = gate * (1 - _smooth((self.t + step - s.stop) / RATE / s.release))
         if s.note.flutter:
