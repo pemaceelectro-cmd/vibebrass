@@ -81,12 +81,17 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
 
   | | Middle dip | More than 6 dB down: one in ten, worst | Slurs of more than 40 ms | A pulse stands out by: one in ten, worst |
   |---|---|---|---|---|
-  | Trumpet | 4.5 dB (6.8) | 11, 34 ms (15, 49) | 0 of 262 (1) | 1.3, 4.0 dB (1.4, 3.5) |
+  | Trumpet | 6.6 dB (5.5) | 18, 45 ms (14, 34) | 3 of 424 (0) | 1.1, 3.1 dB (1.2, 3.2) |
   | Tenor trombone | 6.6 dB (7.6) | 25, 83 ms (40, 102) | 16 of 318 (32) | 1.9, 7.3 dB (1.5, 5.7) |
   | Bass trombone | 6.6 dB (7.5) | 25, 70 ms (40, 101) | 14 of 308 (31) | 1.6, 5.0 dB (1.9, 7.0) |
   | Horn | 5.3 dB (6.8) | 14, 88 ms (44, 223) | 6 of 364 (37) | 1.0, 4.8 dB (0.8, 2.2) |
   | Tuba | 7.3 dB (7.8) | 31, 55 ms (56, 155) | 16 of 286 (47) | 1.0, 3.2 dB (0.9, 7.0) |
-  In brackets, before. The highest pulses are those of the tenor trombone, when the slide alone goes up in the low notes: the tube that shortens makes them swell. Notes less than 1 ms apart touch.
+  In brackets, before; for the trumpet, before the bent notes of the next paragraph, and with the small variations of the player. The highest pulses are those of the tenor trombone, when the slide alone goes up in the low notes: the tube that shortens makes them swell. Notes less than 1 ms apart touch.
+- **Slurs of the trumpet.** They follow about 1100 slurs of two real players (scales and arpeggios of the T-IPT dataset, Zenodo 23370722) and the pitch of ten pieces of the URMP dataset. There the lips
+  bend the end of the note before towards the next one: by about 10 cents 40 ms before the change, and 20 to 80 cents 15 ms before, more downwards and for wide intervals. The new note starts a little
+  flat. The level dips by 6 to 12 dB, also when a valve moves and the harmonic stays, and from 2 to 20 dB from one slur to the next. The model jumped between two even notes, with a dip of 2 dB on one harmonic, always the same.
+  `Player._bent` gives the bend, the flat start, what a moving valve stops of the breath, and how each slur differs (`Style.life`). Medians are now within those of the two players or close to them; the spread stays smaller than theirs, since the deepest
+  dips would leave holes in the low notes. Played live, the bend begins when the key goes down, and the new note comes 18 ms later.
 - **Vibrato.** On the wheel, zero by default, or automatic on notes longer than half a second.
 - **Noises.** Breath (turbulence that follows the flow) and valves (a small synthetic knock, 48 dB at 1 m), both adjustable.
 - **Brightness.** A shelf of ±7 dB above 2 kHz on what is heard. The deeper settings, lip frequency and brassiness, are in the preset and ask for a new calibration.

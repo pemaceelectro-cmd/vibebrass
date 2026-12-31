@@ -115,6 +115,7 @@ def in_python(name, messages, equal, chunk=32):
 def test_a_player_sounds_as_in_python(built, tmp_path, monkeypatch, name):
     for module in (live, performance):
         monkeypatch.setattr(module, "_wander", lambda rng, n, hz: np.zeros(n))
+        monkeypatch.setattr(module, "_chance", lambda rng: np.zeros(4))
     monkeypatch.setattr(performance.Player, "_valves", lambda *a, **k: None)
     messages = script(instrument_file.read(path(name))[1])
     (tmp_path / "in").write_text("\n".join(" ".join(map(str, m)) for m in messages))
