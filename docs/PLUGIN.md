@@ -91,7 +91,16 @@ Your own exports can go to the folder of the instruments: removing VibeBrass lea
 - **The same sound as Python.** `tests/test_cpp.py` plays every articulation, mute and control in both engines from the same file, without chance: the difference is 95 dB under the notes or less, because the bells are in single precision here. The room agrees to 1e-6. The noises, the round robin and the humanisation draw other numbers than Python.
 - **Threads.** Files are read and musicians prepared on the thread that asks. The new ones are handed over at the start of a block while the old ones fade out. The thread of the sound takes no memory and no lock: a test counts it. Helpers share the musicians, up to half of the cores.
 - **Rate.** The musicians play at 96 kHz whatever the host has; the latency told to the host is that of the conversion.
-- **Load.** Share of the real time, blocks of 256 at 48 kHz, on a cloud machine of four cores: a trumpet 0.05, the eight brass players in the concert hall 0.16 (99 % of the blocks below 0.22), eight tubas 0.19. Not yet measured on a laptop: `cpp/tools/measure_load.cpp`.
+- **Load.** Share of the real time, blocks of 256 at 48 kHz, on a cloud machine of four cores: a trumpet 0.05, the eight brass players in the concert hall 0.16 (99 % of the blocks below 0.22), eight tubas 0.19. On a laptop with an i7-7700HQ of 2017 (Windows, Visual Studio 2026, other programs open, `measure_load --players 8 --paced`, 20 s, concert hall, the worse of two runs, 2026-12-31):
+
+| Eight musicians | Block | Mean | 99 % of the blocks below | Late |
+|---|---|---|---|---|
+| The five instruments | 128 | 0.20 | 0.40 | 8 of 7500 (1 in the other run) |
+| | 256 | 0.19 | 0.34 | 8 of 3750 (0) |
+| | 512 | 0.16 | 0.25 | 1 of 1875 (0) |
+| Tubas only | 256 | 0.23 | 0.43 | 0 |
+
+The cause of the few late blocks was not looked for.
 
 ## Licenses
 
