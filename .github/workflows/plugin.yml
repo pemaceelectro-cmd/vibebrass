@@ -1,0 +1,112 @@
+# Builds the plug-in for Windows, tries it, and makes the installer. The result is the artifact "VibeBrass-installer".
+name: Plug-in
+
+on:
+  push:
+    paths: ["cpp/**", "installer/**", "instruments/**", ".github/workflows/plugin.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IPLUG2_COMMIT: 04619fa22e87946e4a01a95dff5b0c7fb4d91f2b
+  ASIO_COMMIT: 496a076
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: dependencies
+          key: dependencies-${{ env.IPLUG2_COMMIT }}-${{ env.ASIO_COMMIT }}
+
+      - name: iPlug2, the VST3 and CLAP SDKs, the ASIO SDK
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          git init -q dependencies/iPlug2
+          git -C dependencies/iPlug2 fetch -q --depth 1 https://github.com/iPlug2/iPlug2.git $IPLUG2_COMMIT
+          git -C dependencies/iPlug2 checkout -q FETCH_HEAD
+          (cd dependencies/iPlug2/Dependencies/IPlug && ./download-vst3-sdk.sh && ./download-clap-sdks.sh)
+          git clone -q https://github.com/audiosdk/asio dependencies/asio
+          git -C dependencies/asio checkout -q $ASIO_COMMIT
+
+      - name: The engine and its tests
+        shell: bash
+        run: |
+          cmake -S cpp -B build/cpp -A x64
+          cmake --build build/cpp --config Release --parallel
+          build/cpp/Release/library.exe instruments
+          build/cpp/Release/stress.exe 20 1 48000 instruments/*.vbinst
+          build/cpp/Release/measure_load.exe instruments/*.vbinst
+
+      - name: The plug-in
+        shell: bash
+        run: |
+          cmake -S cpp/iplug2 -B build/plugin -A x64 -DIGRAPHICS_BACKEND=NANOVG -DIPLUG_DEPLOY_PLUGINS=OFF
+          cmake --build build/plugin --config Release --parallel
+          ls -R build/plugin/out | head -40
+
+      - name: The installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Out-Null }
+          & $iscc /Q installer\VibeBrass.iss
+          if ($LASTEXITCODE) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VibeBrass-installer
+          path: build/installer/*.exe
+          compression-level: 0
+
+      - name: Install it as anyone would
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem build\installer\*.exe).FullName
+          $done = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS /LANG=english" -Wait -PassThru
+          if ($done.ExitCode) { exit 1 }
+          $folder = Get-ItemPropertyValue HKLM:\Software\VibeBrass InstrumentsDir
+          if ((Get-ChildItem "$folder\*.vbinst").Count -ne 5) { throw "instruments missing in $folder" }
+          foreach ($file in "$env:CommonProgramFiles\VST3\VibeBrass.vst3", "$env:CommonProgramFiles\CLAP\VibeBrass.clap", "$env:ProgramFiles\VibeBrass\VibeBrass.exe") {
+            if (-not (Test-Path $file)) { throw "$file is missing" }
+          }
+
+      - name: Look at the window
+        shell: pwsh
+        run: installer\look.ps1 "$env:ProgramFiles\VibeBrass\VibeBrass.exe" build\look
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window
+          path: build/look
+          if-no-files-found: ignore
+
+      - name: Try the VST3 and the CLAP
+        shell: bash
+        run: |
+          mkdir -p build/try && cd build/try
+          curl -sSfL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip
+          curl -sSfL -o clap.zip https://github.com/free-audio/clap-validator/releases/download/0.3.2/clap-validator-0.3.2-windows.zip
+          unzip -q pluginval.zip && unzip -q clap.zip
+          ./clap-validator.exe validate --only-failed "$COMMONPROGRAMFILES/CLAP/VibeBrass.clap"
+          ./pluginval.exe --strictness-level 8 --validate-in-process --skip-gui-tests --timeout-ms 300000 --validate "$COMMONPROGRAMFILES/VST3/VibeBrass.vst3"
+
+      - name: Remove it
+        shell: pwsh
+        run: |
+          $done = Start-Process "$env:ProgramFiles\VibeBrass\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait -PassThru
+          Start-Sleep 3
+          if ($done.ExitCode -or (Test-Path "$env:CommonProgramFiles\VST3\VibeBrass.vst3")) { exit 1 }

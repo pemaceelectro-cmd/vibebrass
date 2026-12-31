@@ -20,6 +20,7 @@ from vibebrass.live.midi import usual_switches
 from vibebrass.performance import player as performance
 from vibebrass.performance.stage import BELLS, Placed, behind, on_stage, seats
 from vibebrass.plugin import container, instrument_file
+from vibebrass.presets.library import Library
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMES = ("trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double", "tuba_bb")
@@ -289,3 +290,23 @@ def test_the_thread_of_the_sound_takes_no_memory(built, seed):
 
 def test_python_never_uses_it():
     assert not [p for p in (ROOT / "python").rglob("*.py") if re.search(r"ctypes\.(CDLL|cdll)|pybind|cffi", p.read_text(encoding="utf-8"))]
+
+
+def test_the_plugin_finds_the_instruments_and_offers_the_ensembles(built, tmp_path):
+    shutil.copy(path("tuba_bb"), tmp_path / "été.vbinst")
+    shutil.copy(path("horn_double"), tmp_path)
+    (tmp_path / "broken.vbinst").write_bytes(b"nothing")
+    lines = [line.split("|") for line in built("library", tmp_path, kind="checked").splitlines()]
+    assert [x[1:] for x in lines if x[0] == "file"] == [
+        ["été.vbinst", "Contrabass tuba in B flat"], ["horn_double.vbinst", "Double horn in F and B flat"], ["broken.vbinst", "broken"]]
+    library = Library()
+    known = {}
+    for name in [e.id for e in library.list("ensemble")]:
+        preset = library.load("ensemble", name)
+        p, seat = preset["parameters"], library.load("microphones", preset["references"]["microphones"])["parameters"]["array"]["position_m"]
+        known[preset["name"]] = (p["layout"]["kind"], p["layout"]["spacing_m"], p["room"]["space"], seat[1], seat[2],
+                                 [f"{m['instrument']}:{m['channel']}" for m in p["musicians"]])
+    offered = {x[1]: (("line", "square", "arc", "two_rows")[int(x[2])], float(x[3]), (None, "small_room", "chamber_hall", "concert_hall", "church")[int(x[4])],
+                      float(x[5]), float(x[6]), x[7].split()) for x in lines if x[0] == "ensemble"}
+    assert offered.pop("One trumpet")[-1] == ["trumpet_bb:1"]
+    assert offered == known

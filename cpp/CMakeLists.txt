@@ -34,7 +34,7 @@ set_target_properties(vibebrass_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 vibebrass_flags(vibebrass_engine)
 
 # What a plug-in needs around the engine, without any plug-in library.
-add_library(vibebrass_band STATIC adapters/Band.cpp)
+add_library(vibebrass_band STATIC adapters/Band.cpp adapters/Library.cpp)
 target_link_libraries(vibebrass_band PUBLIC vibebrass_engine)
 set_target_properties(vibebrass_band PROPERTIES POSITION_INDEPENDENT_CODE ON)
 vibebrass_flags(vibebrass_band)
@@ -44,7 +44,7 @@ if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   return()
 endif()
 
-foreach(tool tools/play_performer tools/play_band tools/measure_load tests/stage tests/stress)
+foreach(tool tools/play_performer tools/play_band tools/measure_load tests/library tests/stage tests/stress)
   get_filename_component(name ${tool} NAME)
   add_executable(${name} ${tool}.cpp)
   target_link_libraries(${name} PRIVATE vibebrass_band)
