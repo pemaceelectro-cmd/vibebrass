@@ -1,6 +1,6 @@
 # The editor
 
-`launch.bat` or `./launch.sh`, or `python -m vibebrass.gui`. Four tabs, in the way of VibeStrings.
+`launch.bat` or `./launch.sh`, or `python -m vibebrass.gui`. Five tabs, in the way of VibeStrings.
 
 Changes can be undone (Ctrl+Z, Ctrl+Y). A preset of VibeBrass is never changed: "Save" then asks for a name. Yours are kept in `VibeBrass/presets` in your home folder, or in the folder that `VIBEBRASS_HOME` names.
 "Export…" writes one file to give to someone.
@@ -51,4 +51,23 @@ A controller reset (CC 121) puts the breath back in the middle.
 A live player does not know what comes next. A staccato so has a fixed length, and a fall or a doit begins when the key goes up. Notes that the instrument does not have are not played, and are named at the bottom.
 
 "Export to plug-in…" writes an [instrument file](INSTRUMENT_FILE.md) with every note and every mute.
-Ensembles are heard with ▶ Phrase, not yet live.
+Ensembles are heard with ▶ Phrase or in the Score tab, not yet live.
+
+## Score
+
+![The Score tab, with a fanfare for five](images/editor_score.png)
+
+"Open score…" takes a MusicXML file, as MuseScore, Finale, Sibelius and Dorico export it. Two are in the folder `scores`. The list has one line per player: a staff of two horns gives two lines. A click in the first column chooses who plays, 8 at most;
+select one or more lines to change their instrument.
+
+| | |
+|---|---|
+| Played by | "One musician per line" uses the list and the room, layout and humanisation beside it. "The Ensemble tab" uses the ensemble of that tab: channel 1 plays the first line ticked, channel 2 the second |
+| To the Ensemble tab | Makes an ensemble of the musicians of the list, to set levels, seats, tuning and microphones, then plays the score with it |
+| Room | "No room (dry)" gives one channel, at one metre from each bell |
+| Bars, Speed | Try a few bars first. The numbers are those printed in the score |
+| Transpose | Empty: as written. A line that is mostly out of reach moves by octaves |
+| Create WAV… | The mix, 48 kHz and 24 bits, and one file per musician beside it, which add up to the mix |
+
+The musicians play once: another room, other places or levels then only cost a new mix. The message at the bottom names the notes that were left out and what was not played as written.
+[What is read in a score](ALGORITHMS.md#scores).
