@@ -7,8 +7,9 @@ build/
 dist/
 .DS_Store
 
-# iPlug2 and the other libraries of the C++ build: local copies, never committed
-dependencies/
+# iPlug2 and the other libraries of the C++ build: local copies, never committed. Only the page that says what to put there is
+/dependencies/*
+!/dependencies/README.md
 
 # The exported instruments (.vbinst) are committed; backups and unfinished files beside them are not
 /instruments/*

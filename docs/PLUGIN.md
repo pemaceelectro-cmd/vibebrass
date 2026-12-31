@@ -57,11 +57,11 @@ Not in the plug-in: scores, several outputs, MPE, aftertouch, spot microphones.
 
 GitHub builds the plug-in and the installer at each change of the C++ side (`.github/workflows/plugin.yml`): the installer is the artifact `VibeBrass-installer` of the run, and the installer is also kept in the draft release `plugin-build`. That machine has no sound card, so the application is only started there. The window was looked at on Linux, where iPlug2 also draws it.
 
-By hand, with Visual Studio 2026, CMake 4.2 or newer and Inno Setup 6, from the root of the repository. iPlug2 with its SDKs and the ASIO SDK of Steinberg go to `dependencies`, which is never committed:
+By hand, with Visual Studio 2026, CMake 4.2 or newer and Inno Setup 6, from the root of the repository.
+
+**First put iPlug2, with its SDKs, and the ASIO SDK of Steinberg in the folder `dependencies`**: they are not in the repository. [What to put there, and how](../dependencies/README.md). Then:
 
 ```powershell
-git clone https://github.com/iPlug2/iPlug2 dependencies\iPlug2          # tried with commit 04619fa; then download-iplug-sdks.sh in its Dependencies\IPlug
-git clone https://github.com/audiosdk/asio dependencies\asio            # tried with commit 496a076
 cd cpp\iplug2
 cmake --preset vs2026
 cmake --build --preset release                                          # result in build\plugin\out
