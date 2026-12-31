@@ -26,6 +26,12 @@ Python 3.10 or newer.
 
 Launching installs first if needed. The first start compiles the engine, which takes a little longer. [How to use the editor](docs/EDITOR.md).
 
+### Compile the plug-in
+
+The [releases](https://github.com/pemaceelectro-cmd/vibebrass/releases) have an installer for Windows, so this is only for those who change the C++ code.
+
+**First put iPlug2 in the folder `dependencies`**, with the ASIO SDK beside it: they are not in this repository. [What to put there, and how](dependencies/README.md). Then [compile](docs/PLUGIN.md#build).
+
 ### Without the editor
 
 ```

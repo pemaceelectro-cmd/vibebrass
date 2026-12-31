@@ -16,11 +16,18 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../dependencies/iPlug2" CACHE PATH "iPlug2 root directory")
 if(NOT EXISTS "${IPLUG2_DIR}/iPlug2.cmake")
-  message(FATAL_ERROR "iPlug2 not found in ${IPLUG2_DIR}. See docs/PLUGIN.md.")
+  message(FATAL_ERROR "iPlug2 not found in ${IPLUG2_DIR}. Put it in the folder dependencies/iPlug2: dependencies/README.md says how.")
 endif()
 
 option(IPLUG_DEPLOY_PLUGINS "Copy the plug-ins to the folders of the system" OFF)
 set(VIBEBRASS_FORMATS APP VST3 CLAP CACHE STRING "Formats to build")
+
+# iPlug2 comes with these folders almost empty: its scripts fill them.
+set(sdks "${IPLUG2_DIR}/Dependencies/IPlug")
+if((VST3 IN_LIST VIBEBRASS_FORMATS AND NOT EXISTS "${sdks}/VST3_SDK/pluginterfaces")
+   OR (CLAP IN_LIST VIBEBRASS_FORMATS AND NOT (EXISTS "${sdks}/CLAP_SDK/include" AND EXISTS "${sdks}/CLAP_HELPERS/include")))
+  message(FATAL_ERROR "The VST3 or CLAP SDK is missing in ${sdks}. dependencies/README.md says how to download them.")
+endif()
 
 include(${IPLUG2_DIR}/iPlug2.cmake)
 find_package(iPlug2 REQUIRED)
@@ -30,7 +37,7 @@ find_package(iPlug2 REQUIRED)
 if(WIN32 AND APP IN_LIST VIBEBRASS_FORMATS)
   set(ASIO_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../dependencies/asio" CACHE PATH "Steinberg ASIO SDK (https://github.com/audiosdk/asio)")
   if(NOT EXISTS "${ASIO_SDK_DIR}/common/asio.h")
-    message(FATAL_ERROR "ASIO SDK not found in ${ASIO_SDK_DIR}. See docs/PLUGIN.md.")
+    message(FATAL_ERROR "ASIO SDK not found in ${ASIO_SDK_DIR}. Put it in the folder dependencies/asio: dependencies/README.md says how.")
   endif()
   # All in one folder with the adapter of RtAudio (public domain), so that no file finds an old header beside it.
   set(asio "${CMAKE_BINARY_DIR}/asio")
