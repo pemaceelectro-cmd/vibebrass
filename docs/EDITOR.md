@@ -21,7 +21,7 @@ a phrase of the trumpet. Noises need no calibration. A note that no setting of t
 
 ## Ensemble
 
-One to eight musicians, each with an instrument, a MIDI channel, a level and a way of playing. The layout gives the places: line, square, arc, two rows. The plan shows where each bell points; the conductor can be
+As many musicians as wanted, each with an instrument, a channel, a level and a way of playing. The layout gives the places: line, square, arc, two rows. The plan shows where each bell points; the conductor can be
 dragged, and everyone follows. "All in unison" gives everyone the same part, and "Humanisation" (0 to 3) sets how freely all of them play, in unison or not.
 
 ▶ Phrase plays a few chords. The musicians play once; then the room, the places, the levels and the microphones only cost a new mix. "Hear" chooses everyone, or one musician in the room.
@@ -59,7 +59,7 @@ Ensembles are heard with ▶ Phrase or in the Score tab; the plug-in plays them 
 
 ![The Score tab, with a fanfare for five](images/editor_score.png)
 
-"Open score…" takes a MusicXML file, as MuseScore, Finale, Sibelius and Dorico export it. Two are in the folder `scores`. The list has one line per player: a staff of two horns gives two lines. A click in the first column chooses who plays, 8 at most;
+"Open score…" takes a MusicXML file, as MuseScore, Finale, Sibelius and Dorico export it. Two are in the folder `scores`. The list has one line per player: a staff of two horns gives two lines. A click in the first column chooses who plays, as many as wanted;
 select one or more lines to change their instrument.
 
 | | |

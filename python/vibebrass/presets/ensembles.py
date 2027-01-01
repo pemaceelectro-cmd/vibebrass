@@ -1,11 +1,13 @@
-"""Ensemble presets: `.ensemble.json`. One to eight musicians, their places, their room and their microphones."""
+"""Ensemble presets: `.ensemble.json`. The musicians, their places, their room and their microphones."""
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+import numpy as np
+
 from ..acoustics.microphone import Setup
 from ..acoustics.scene import MATERIALS, ROOMS, Room
-from ..performance.ensemble import CHANNELS, LARGEST, MOST_HUMAN, Ensemble, Musician
+from ..performance.ensemble import CHANNELS, MOST_HUMAN, Ensemble, Musician
 from ..performance.player import Style
 from ..performance.stage import BELLS, LAYOUTS, seats
 from .fields import Field, PresetError, check_fields, get
@@ -35,7 +37,7 @@ TOGETHER = (
 MUSICIAN = (
     Field(("name",), "Name", kind="text"),
     Field(("instrument",), "Instrument", kind="text"),
-    Field(("channel",), "MIDI channel", kind="whole", low=1, high=CHANNELS, help="Musicians who share a channel play in unison."),
+    Field(("channel",), "Channel", kind="whole", low=1, high=CHANNELS, help="Musicians who share a channel play in unison."),
     Field(("level_db",), "Level", "dB", -40.0, 12.0),
 )
 STYLE = (
@@ -74,6 +76,23 @@ def room_values(space):
     r = ROOMS[space]
     return dict(space=space, size_m=list(r.size), walls=r.walls, ceiling=r.ceiling, floor=r.floor, scattering=r.scattering,
                 conductor_m=[round(r.width / 2, 2), round(max(0.3 * r.length, 2.4), 2)])
+
+
+def _inside(at, room):
+    """Whether a bell has its place in a room."""
+    return all(0.2 < u < d - 0.2 for u, d in zip(at, room.size))
+
+
+def fitted(space, layout, count, spacing):
+    """(the `room` block of a space, m between two players) for so many of them: as asked if they have their places so. Otherwise they stand closer, 0.8 m apart at least,
+    then the conductor moves towards the hall, to its middle at most. As asked too if nothing does: `build` then says who is outside."""
+    values, room, height = room_values(space), ROOMS[space], max(b.height for b in BELLS.values())
+    x, y = values["conductor_m"]
+    for at in (y, *np.arange(y + 0.1, room.length / 2, 0.1)):
+        for apart in (spacing, *np.arange(spacing - 0.05, 0.799, -0.05)):
+            if all(_inside((x + s.x, at + s.y, height), room) for s in seats(layout, count, apart)):
+                return {**values, "conductor_m": [x, round(float(at), 2)]}, round(float(apart), 2)
+    return values, spacing
 
 
 def new_musician(name, instrument, channel, **style):
@@ -116,8 +135,8 @@ def _build(doc, instruments, setup):
     p = doc["parameters"]
     check_fields((SPACE, *ROOM, *CONDUCTOR, *PLACES, *TOGETHER), p)
     rows = p["musicians"]
-    if not 1 <= len(rows) <= LARGEST:
-        raise PresetError(f"an ensemble has 1 to {LARGEST} musicians")
+    if not rows:
+        raise PresetError("an ensemble has at least one musician")
     for row in rows:
         check_fields((*MUSICIAN, *STYLE), row)
     room, (x, y) = room_of(doc), p["room"]["conductor_m"]
@@ -125,8 +144,8 @@ def _build(doc, instruments, setup):
     for row, seat in zip(rows, seats(p["layout"]["kind"], len(rows), p["layout"]["spacing_m"])):
         kind = instruments[row["instrument"]].kind
         at = x + seat.x, y + seat.y, BELLS[kind].height
-        if not all(0.2 < u < d - 0.2 for u, d in zip(at, room.size)):
-            raise PresetError(f"{row['name']} does not fit in the room: the place is at ({at[0]:.1f}, {at[1]:.1f}) m")
+        if not _inside(at, room):
+            raise PresetError(f"{row['name']} does not fit in the room: the place is at ({at[0]:.1f}, {at[1]:.1f}) m. Choose another layout or a larger room")
         players.append(Seated(row["name"], kind, int(row["channel"]), row["level_db"], at, 180.0 - seat.yaw - BELLS[kind].yaw))
     for mic in setup.microphones((x, y)):
         if not all(0.1 < u < d - 0.1 for u, d in zip(mic.position, room.size)):

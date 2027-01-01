@@ -8,7 +8,7 @@ from tkinter import BooleanVar, filedialog, ttk
 from ..audition import note_name
 from ..notation import musicxml, render
 from ..notation.interpret import Reading, desks, tempo_of
-from ..performance.ensemble import LARGEST, MOST_HUMAN
+from ..performance.ensemble import MOST_HUMAN
 from ..presets import ensembles
 from ..presets.fields import PresetError
 from ..presets.library import slug
@@ -45,7 +45,7 @@ class ScoreTab(ttk.Frame):
         actions.pack(side="bottom", fill="x", padx=px(6), pady=(px(2), px(6)))
         self.options = Flow(self, self.theme)
         self.options.pack(side="bottom", fill="x", padx=px(6), pady=px(4))
-        self.help = ttk.Label(self, text="A click in the first column chooses who plays, 8 at most. Select lines, then choose their instrument below.", style="DimBack.TLabel")
+        self.help = ttk.Label(self, text="A click in the first column chooses who plays. Select lines, then choose their instrument below.", style="DimBack.TLabel")
         self.help.pack(side="bottom", anchor="w", padx=px(8))
         box = ttk.Frame(self)
         box.pack(fill="both", expand=True, padx=px(6), pady=px(3))
@@ -152,8 +152,7 @@ class ScoreTab(ttk.Frame):
             self.tree.insert("", "end", iid=str(d.number))
         self.show()
         self.tree.selection_set(str(min(self.plays)))
-        more = f" {len(found)} lines: {LARGEST} at most play together." if len(found) > LARGEST else ""
-        self.app.say(f"{len(score.bars)} bars, {len(score.order())} with the repeats; {tempo_of(score)}.{more}")
+        self.app.say(f"{len(score.bars)} bars, {len(score.order())} with the repeats; {tempo_of(score)}.")
 
     def lines(self):
         """Those that play, from top to bottom."""
@@ -191,8 +190,6 @@ class ScoreTab(ttk.Frame):
         numbers = set(numbers)
         if numbers <= self.plays:
             self.plays -= numbers
-        elif len(self.plays | numbers) > LARGEST:
-            self.app.error(f"{LARGEST} lines at most play together: untick another one first")
         else:
             self.plays |= numbers
         self.show()

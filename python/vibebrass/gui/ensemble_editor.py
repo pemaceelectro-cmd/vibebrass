@@ -8,7 +8,7 @@ from tkinter import ttk
 
 from ..acoustics.microphone import members
 from ..audition import EnsembleRequest
-from ..performance.ensemble import CHANNELS, LARGEST
+from ..performance.ensemble import CHANNELS
 from ..performance.stage import BELLS
 from ..presets import ensembles, instruments
 from ..presets.fields import Field, PresetError, get, put
@@ -16,6 +16,8 @@ from .editor import Editor
 from .plan import COLOURS, Mark, Plan, yaw_of
 from .theme import ACCENT
 from .widgets import Form, Tip
+
+LISTED = 8                       # musicians seen at once in the list
 
 
 def request(library, doc, microphones=None, **kw):
@@ -45,14 +47,19 @@ class EnsembleEditor(Editor):
         self.whole.pack(side="left")
         self.facts = ttk.Label(bar, style="DimBack.TLabel")
         self.facts.pack(side="left", padx=px(8))
-        self.tree = ttk.Treeview(frame, show="headings", height=LARGEST, selectmode="browse", columns=("name", "instrument", "channel", "level"))
-        self.tree.pack(fill="x")
+        box = ttk.Frame(frame)
+        box.pack(fill="x")
+        self.tree = ttk.Treeview(box, show="headings", height=LISTED, selectmode="browse", columns=("name", "instrument", "channel", "level"))
+        scroll = ttk.Scrollbar(box, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.tree.pack(side="left", fill="x", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self._selected)
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=px(3))
         self.buttons = {}
         for text, command, help in (
-                ("Add", self._add, f"One more musician, up to {LARGEST}: a copy of the one that is selected, on the next free channel, with another trumpet, horn or tenor trombone if there is one."),
+                ("Add", self._add, "One more musician: a copy of the one that is selected, on the next free channel, with another trumpet, horn or tenor trombone if there is one."),
                 ("Remove", self._remove, "Removes the musician that is selected."),
                 ("▲", lambda: self._shift(-1), "One seat earlier. The seats go from the left of the first row, as the hall sees them."),
                 ("▼", lambda: self._shift(1), "One seat later."),
@@ -108,14 +115,15 @@ class EnsembleEditor(Editor):
         self.scene = scene = self.library.scene(self.doc)
         self._columns()
         self.tree.delete(*self.tree.get_children())
-        self.tree.configure(height=max(3, len(self.musicians)))
+        self.tree.configure(height=min(max(3, len(self.musicians)), LISTED))
         for k, m in enumerate(self.musicians):
             entry = self.library.entries["instrument"].get(m["instrument"])
             self.tree.insert("", "end", iid=str(k), values=(m["name"], entry.name if entry else m["instrument"], m["channel"], f"{m['level_db']:g}"), tags=(str(k),))
             self.tree.tag_configure(str(k), foreground=COLOURS[k % len(COLOURS)])
         self.tree.selection_set(str(self.at))
+        self.tree.see(str(self.at))
         count = len(self.musicians)
-        for name, possible in (("Add", count < LARGEST), ("Remove", count > 1), ("▲", self.at > 0), ("▼", self.at < count - 1)):
+        for name, possible in (("Add", count < CHANNELS), ("Remove", count > 1), ("▲", self.at > 0), ("▼", self.at < count - 1)):
             self.buttons[name].state(["!disabled" if possible else "disabled"])
         t60 = scene.room.rt60()[2:4].mean()
         self.facts.configure(text=f"{count} musician{'s' * (count > 1)}     {scene.room.volume:.0f} m³     reverberation {t60:.1f} s")
@@ -168,8 +176,6 @@ class EnsembleEditor(Editor):
     def _add(self):
         def apply(doc):
             rows = doc["parameters"]["musicians"]
-            if len(rows) >= LARGEST:
-                raise PresetError(f"an ensemble has 1 to {LARGEST} musicians")
             new = copy.deepcopy(rows[self.at])
             names, taken = {r["name"] for r in rows}, {r["channel"] for r in rows}
             base = new["name"].rstrip("0123456789 ")

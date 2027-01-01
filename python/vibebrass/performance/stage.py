@@ -77,6 +77,7 @@ class Seat:
 NEAREST = 1.5                           # m, from the conductor to the first row
 DEPTH = 1.15                            # between two rows, as a share of the space between two players
 WIDEST = 140.0                          # degrees, of an arc
+LONGEST = 8                             # players in an arc; more of them make several, one behind the other
 
 
 def _rows(counts, spacing, shift=0.0):
@@ -101,10 +102,15 @@ def two_rows(count, spacing):
 
 
 def arc(count, spacing):
-    """Around the conductor, whom everyone faces."""
-    radius = max(NEAREST, (count - 1) * spacing / np.radians(WIDEST))
-    angles = (np.arange(count) - (count - 1) / 2) * spacing / radius
-    return [Seat(float(radius * np.sin(a)), float(-radius * np.cos(a)), float(-np.degrees(a))) for a in angles]
+    """Around the conductor, whom everyone faces. The longest arcs come first."""
+    arcs = -(-count // LONGEST)
+    counts = [count // arcs + (k < count % arcs) for k in range(arcs)]
+    nearest, out = max(NEAREST, (counts[0] - 1) * spacing / np.radians(WIDEST)), []
+    for k, n in enumerate(counts):
+        radius = nearest + k * DEPTH * spacing
+        angles = (np.arange(n) - (n - 1) / 2) * spacing / nearest        # those behind stand on the same rays, or between two
+        out += [Seat(float(radius * np.sin(a)), float(-radius * np.cos(a)), float(-np.degrees(a))) for a in angles]
+    return out
 
 
 LAYOUTS = {"line": line, "square": square, "arc": arc, "two_rows": two_rows}
@@ -153,7 +159,7 @@ def on_stage(room, setup, conductor, players, tail=2.0, only=None):
 
 
 def on_stage_in_blocks(room, setup, conductor, players, tail=2.0, only=None):
-    """The same sound, block after block of BLOCK samples or less: a whole piece with eight players would not fit in the memory of a small computer."""
+    """The same sound, block after block of BLOCK samples or less: a whole piece with many players would not fit in the memory of a small computer."""
     if not players:
         raise ValueError("at least one player is needed")
     size = max(len(p.ahead) for p in players) + int(tail * RATE)

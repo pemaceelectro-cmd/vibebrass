@@ -1,4 +1,4 @@
-"""One to eight musicians, of any instruments. Each listens to one MIDI channel; those who share one play in unison, not quite together.
+"""Any number of musicians, of any instruments. Each listens to one channel; those who share one play in unison, not quite together.
 `unison` makes them all play the same part."""
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .. import wav
 from .player import TOUCH, Player, Style
 from .stage import BELLS, Placed, behind, on_stage, seats
 
-LARGEST, CHANNELS = 8, 16
+CHANNELS = 999                          # more than the 16 of MIDI: an ensemble plays scores, where each line has its own
 # What makes two players of the same part differ, with `human` at 1. Assumptions, to be judged by ear.
 TUNING, TUNING_SPREAD = 1.5, 4.0        # cents: standard deviation of each, and half of the distance between the ends of a unison
 LATE, TIMING, LATEST = 0.006, 0.016, 0.040      # s: standard deviation of the habit of each, and of each note; the most for a note
@@ -29,7 +29,7 @@ PASSAGE, SILENCE, RING = 20.0, 0.6, 0.5      # s: a long part is computed in pas
 class Musician:
     instrument: object
     calibration: object
-    channel: int                        # MIDI, 1 to 16
+    channel: int                        # 1 to CHANNELS
     # Players who listen to each other correct a part of what their instruments do: half of it, by assumption.
     style: Style = Style(equal=0.5)
     level_db: float = 0.0               # at the mixing desk: the timbre stays that of the dynamics that are played
@@ -65,10 +65,10 @@ class Ensemble:
         0 plays exactly together and in tune, 1 is usual, 3 the most.
         unison: everyone plays the first channel that has notes, whatever their own; an instrument that does not reach them plays octaves away."""
         self.musicians = tuple(musicians)
-        if not 1 <= len(self.musicians) <= LARGEST:
-            raise ValueError(f"an ensemble has 1 to {LARGEST} musicians")
+        if not self.musicians:
+            raise ValueError("an ensemble has at least one musician")
         if any(m.channel not in range(1, CHANNELS + 1) for m in self.musicians):
-            raise ValueError(f"a MIDI channel goes from 1 to {CHANNELS}")
+            raise ValueError(f"a channel goes from 1 to {CHANNELS}")
         if not 0 <= human <= MOST_HUMAN:
             raise ValueError(f"the humanisation goes from 0 to {MOST_HUMAN:g}")
         self.seats, self.human, self.seed = seats(layout, len(self.musicians), spacing), human, seed

@@ -443,7 +443,7 @@ def test_musicians_are_added_changed_and_removed(app):
     e = turn(app, 1, "four_horns")
     for _ in range(4):
         e.buttons["Add"].invoke()
-    assert len(e.scene.players) == 8 and e.buttons["Add"].instate(["disabled"]) and sorted(m["channel"] for m in e.musicians) == list(range(1, 9))
+    assert len(e.scene.players) == 8 and sorted(m["channel"] for m in e.musicians) == list(range(1, 9))
     assert len({m["name"] for m in e.musicians}) == 8
     assert sorted(m["instrument"] for m in e.musicians) == sorted(["horn_double", "horn_double_2", "horn_double_3", "horn_double_4"] * 2)     # never one more often than another
     e.buttons["One channel each"].invoke()
@@ -456,7 +456,18 @@ def test_musicians_are_added_changed_and_removed(app):
     instrument = row(e.row, "instrument")
     instrument.form.changed(instrument.field, "tuba_bb")
     assert e.scene.players[e.at].kind == "tuba" and type_in(e.row, ("level_db",), "-3") and type_in(e.row, ("style", "vibrato_cents"), "12")
-    assert not type_in(e.row, ("channel",), "17")
+    assert type_in(e.row, ("channel",), "17") and not type_in(e.row, ("channel",), "0")
+
+
+def test_an_ensemble_has_as_many_musicians_as_wanted(app):
+    e = turn(app, 1, "four_horns")
+    kind = row(e.form, "layout", "kind")
+    kind.form.changed(kind.field, "arc")
+    for _ in range(14):
+        e.buttons["Add"].invoke()
+    assert len(e.scene.players) == 18 and [m["channel"] for m in e.musicians].count(17) == 1
+    settle(app)
+    assert int(str(e.tree.cget("height"))) == 8 and e.tree.bbox(str(e.at))               # the list scrolls to the one that is selected
 
 
 def test_the_way_of_playing_together(app):
@@ -774,6 +785,24 @@ def test_a_score_gives_one_musician_per_line(app, score_tab):
     assert "Speed" in app.status.cget("text") and not tab.worker.requests
     tab.toggle([2, 3, 4, 5])
     assert tab.listen.instate(["disabled"]) and tab.wav.instate(["disabled"])
+
+
+def test_a_whole_brass_section_plays(app, score_tab, tmp_path):
+    names = [*(f"Trompette {k}" for k in (1, 2, 3)), *(f"Cor {k}" for k in (1, 2, 3, 4)), "Trombone ténor 1", "Trombone ténor 2", "Trombone basse", "Tuba", "Flûte"]
+    listed = "".join(f'<score-part id="P{k}"><part-name>{name}</part-name></score-part>' for k, name in enumerate(names))
+    bar = '<measure number="1"><note><pitch><step>B</step><octave>3</octave></pitch><duration>4</duration></note></measure>'
+    path = tmp_path / "orchestra.musicxml"
+    path.write_text(f"<score-partwise><part-list>{listed}</part-list>" + "".join(f'<part id="P{k}">{bar}</part>' for k in range(len(names))) + "</score-partwise>", encoding="utf-8")
+    tab = score_tab
+    tab.load(path)
+    assert len(tab.request().desks) == 11
+    tab.toggle([12])
+    assert len(tab.request().ensemble["parameters"]["musicians"]) == 12
+    tab.toggle([12])
+    tab.to_ensemble()
+    settle(app)
+    assert len(app.ensemble.scene.players) == 11
+    app.ensemble.history.mark_saved(app.ensemble.doc)
 
 
 def test_the_ensemble_tab_can_play_the_score(app, score_tab):

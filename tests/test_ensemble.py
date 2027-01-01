@@ -13,6 +13,7 @@ from vibebrass.performance.ensemble import LATEST, Ensemble, Musician, Part
 from vibebrass.performance.player import Note, Player, Style, segments
 from vibebrass.performance.stage import BELLS, LAYOUTS, Bell, Placed, Seat, behind, bell_axis, on_stage, seats, share_of_axis
 from vibebrass.plugin import container, instrument_file
+from vibebrass.presets.ensembles import fitted, room_values
 from vibebrass.presets.library import Library
 from vibebrass.wav import RATE
 
@@ -55,7 +56,7 @@ def test_what_cannot_be_played_is_reported_as_it_was_written():
 
 def test_an_ensemble_is_checked():
     one = Musician(*TRUMPET, 1)
-    for wrong in ([], [one] * 9, [replace(one, channel=0)], [replace(one, channel=17)]):
+    for wrong in ([], [replace(one, channel=0)], [replace(one, channel=1000)]):
         with pytest.raises(ValueError):
             Ensemble(wrong)
     with pytest.raises(ValueError, match="layout"):
@@ -117,6 +118,19 @@ def test_four_players_in_a_square_and_an_arc():
     for s in seats("arc", 5, 1.3):                      # everyone looks at the conductor
         r = np.hypot(s.x, s.y)
         assert bell_axis(Bell(0, 0, 1), s) == pytest.approx([-s.x / r, -s.y / r, 0], abs=1e-9)
+
+
+def test_many_players_have_their_places():
+    """In several arcs, closer or with the conductor further away when the room asks for it. A smaller ensemble stands as it did."""
+    for space, room in ROOMS.items():
+        for layout, count in (("arc", 11), *((("square", 11), ("two_rows", 11), ("line", 11), ("line", 14), ("arc", 40), ("square", 40)) if space != "small_room" else ())):
+            values, spacing = fitted(space, layout, count, 1.0 if space == "small_room" else 1.3)
+            x, y = values["conductor_m"]
+            at = np.array([(x + s.x, y + s.y) for s in seats(layout, count, spacing)])
+            assert len(at) == count and at.min() > 0.2 and (at < np.array(room.size[:2]) - 0.2).all(), (space, layout, count)
+            assert min(np.hypot(*(a - b)) for k, a in enumerate(at) for b in at[k + 1:]) > 0.7 and y <= room.length / 2
+    assert fitted("chamber_hall", "arc", 8, 1.3) == (room_values("chamber_hall"), 1.3)
+    assert len({round(np.hypot(s.x, s.y), 6) for s in seats("arc", 8)}) == 1 and len({round(np.hypot(s.x, s.y), 6) for s in seats("arc", 9)}) == 2
 
 
 def test_bells():

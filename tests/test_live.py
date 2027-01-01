@@ -140,8 +140,8 @@ def test_another_mix_does_not_play_again(bank):
 
 
 @pytest.mark.parametrize("change, words", [
-    (lambda p: p["musicians"].clear(), "1 to 8"), (lambda p: p["musicians"].extend(p["musicians"] * 4), "1 to 8"), (lambda p: p["room"]["size_m"].__setitem__(0, 3.0), "fit"),
-    (lambda p: p["playing"].update(human=9), "Humanisation"), (lambda p: p["musicians"][0].update(channel=0), "channel"), (lambda p: p["layout"].update(kind="star"), "Layout"),
+    (lambda p: p["musicians"].clear(), "at least one"), (lambda p: p["musicians"].extend(p["musicians"] * 20), "larger room"), (lambda p: p["room"]["size_m"].__setitem__(0, 3.0), "fit"),
+    (lambda p: p["playing"].update(human=9), "Humanisation"), (lambda p: p["musicians"][0].update(channel=0), "Channel"), (lambda p: p["layout"].update(kind="star"), "Layout"),
     (lambda p: p.pop("room"), "missing"), (lambda p: p["musicians"][0].pop("style"), "missing")])
 def test_an_ensemble_that_cannot_be_says_why(change, words):
     doc = LIBRARY.load("ensemble", "two_trombones")
