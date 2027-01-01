@@ -7,8 +7,11 @@ import pytest
 
 from vibebrass.calibration import measure
 from vibebrass.calibration.notes import play as held
+from vibebrass.dsp import brass_kernel as kernel
 from vibebrass.dsp.air_column import FS
-from vibebrass.performance.player import Note, Player, Style
+from vibebrass.live.kit import OPEN, Kit
+from vibebrass.live.player import LEAN_TIME, LivePlayer
+from vibebrass.performance.player import RATE, Note, Player, Style
 from vibebrass.plugin import container, instrument_file
 
 FILES = {name: instrument_file.read(container.FOLDER / f"{name}.vbinst")[1:] for name in ("trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double", "tuba_bb")}
@@ -59,6 +62,28 @@ def test_slurs_with_valves_are_those_of_a_player(name, slurs):
         return (late - early) * np.sign(b - a), 20 * np.log10(level[int(0.57 * FS):int(0.7 * FS)].min() / min(level[int(0.48 * FS)], level[int(1.0 * FS)]))
     bends, dips = np.moveaxis(np.array(run(one, [(seed, pair) for pair in slurs for seed in range(8)])).reshape(len(slurs), 8, 2), 2, 0)
     assert np.median(bends) > 4 and -11 < np.median(dips) < -3.5 and np.median(np.std(dips, axis=1)) > 0.5
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_a_slur_lets_go_of_the_note_before_it_changes(name):
+    """As real players do. The breath used to hold until the change and to give way in 5 ms: the slurs sounded rough. In the score, and under the keys."""
+    instrument, calibration = FILES[name]
+    middle = (instrument.lowest + instrument.highest) // 2
+    slurs = [(a, a + step) for a in range(middle - 1, middle + 3) for step in (2, 5, -2, -5) if instrument.ways[a - instrument.lowest][1] != instrument.ways[a + step - instrument.lowest][1]]
+    written, played = [], []
+    for a, b in slurs:
+        breath = Player(instrument, calibration, CALM).controls([Note(0, 0.5, a, 2, "legato"), Note(0.5, 0.4, b, 2)])[0][kernel.MOUTH]
+        written.append(breath[:int(0.6 * RATE)])
+        player = LivePlayer(Kit(instrument, calibration, (OPEN,), frozenset(), ()))
+        player.note_on(a, 64)
+        player.run(int(0.3 * RATE))
+        player.note_on(b, 64)
+        played.append([(player.run(1), player.last[kernel.MOUTH])[1] for _ in range(int(0.1 * RATE))])
+    assert len(slurs) > 5
+    n = int(0.005 * RATE)
+    for breaths, most in ((np.array(written)[:, int(0.3 * RATE):], 0.13), (np.array(played), 0.26)):
+        steepest = np.max(breaths[:, :-n] - breaths[:, n:], axis=1) / breaths[:, 0]
+        assert np.median(steepest) < most and np.all(breaths.min(axis=1) < 0.95 * breaths[:, 0])
 
 
 @pytest.mark.parametrize("name", FILES)

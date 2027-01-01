@@ -16,8 +16,8 @@ from ..dsp.air_column import FS
 from ..dsp.voice import Voice
 from ..model.bore import C
 from ..model.instrument import OutOfRange
-from ..performance.player import (ARTICULATIONS, BENDS, BLOOM_TIME, BUZZ_TIME, CHANGE_TIME, EASE_BACK, EASE_TIME, FAST, FLAT_TIME, GUSTS, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
-                                  SLIDE_IN, SLIDE_WAVER, TOUCH_AHEAD, Move, Note, Player, Segment, Style, _chance, _smooth, _wander, layer_of_controller, light_tongue, shelf_filter, slide_path, slide_scale)
+from ..performance.player import (ARTICULATIONS, BENDS, BLOOM_TIME, BUZZ_TIME, CHANGE_TIME, EASE_BACK, FAST, FLAT_TIME, GUSTS, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
+                                  SLIDE_IN, SLIDE_WAVER, TOUCH_AHEAD, Move, Note, Player, Segment, Style, _chance, _smooth, _wander, easing, layer_of_controller, light_tongue, shelf_filter, slide_path, slide_scale)
 from .kit import OPEN
 
 SCOOP, RIP, FALL, DOIT = -2.0, -9.0, -7.0, 5.0      # semitones
@@ -122,6 +122,7 @@ class _Sound:
     approach: tuple | None
     stop: int | None = None
     release: float = 0.035
+    ahead: float = 0.0                  # s before a slur at which the breath began to give way
     slide: tuple | None = None          # s before and after the middle of a slide that moves alone under a slur
     late: float = 0.0                   # samples that the tube has too much at first: the slide is not there yet, or the lips start flat,
     late_time: float = LATE_TIME        # and s for it to go away
@@ -160,6 +161,7 @@ class LivePlayer:
         self.last[[kernel.DELAY_A, kernel.DELAY_B]] = i.air.delays[0]
         self.last[kernel.LIP_Q], self.last[kernel.BREATH] = i.lips.quality, i.breath_noise
         self.ungated, self.lean = 0.0, None                             # lean: (first hop, samples) of a slide that leaves for another harmonic
+        self.yields = None                      # the breath gives way before a slur: (first hop, share, s for it to come back)
         self.chance = self.touch = None         # of the slur that comes, see `_chance`; (hop of the middle, share of the breath) of a valve that moves
         self.filter = np.zeros(1)
         self.travel, self.speed, self.metal = None, 0.0, np.zeros(2)    # of a slide that the wheel moves: m of tube, share of its noise, filter of this noise
@@ -226,19 +228,26 @@ class LivePlayer:
         """The note before is bent towards the one that comes. Returns the hop of the change."""
         s, now = self.sound, self.t
         change = now + int(LEAN_TIME * RATE)
+        same, leap, _, eased, _, glide = self.player._change(row, note, self.held)
         if self._crosses(row):
             self.lean = self.lean or (now, self.player._leaning(row, s.row)[0])
         elif self.instrument.kind in BENDS and row != s.row:
             if self.lean is None:
                 self.chance = _chance(self.rng)
-                same, *_, glide = self.player._change(row, note, self.held)
                 bent = self.player._bent(note, s.note, same, self.chance)
                 self.lean = now, self.player._whole(s.row) * (2 ** (-bent.lean / 1200) - 1)
                 if self.touch is None or now > self.touch[0] + TOUCH_LASTS * RATE:
-                    self.touch = change + int(max(0.5 * glide * bent.pace - TOUCH_AHEAD, 0.0) * RATE), bent.touch
+                    self.touch = change + int(max(0.5 * glide * bent.pace - TOUCH_AHEAD - BENDS[self.instrument.kind].early,
+                                                                       1.5 * BENDS[self.instrument.kind].into - LEAN_TIME) * RATE), bent.touch
+            leap = self._eased(leap, self.player._bent(note, s.note, same, self.chance))
         else:
             return now
+        self.yields = self.yields[0] if self.yields else now, *self.player._ease(leap, same, eased, False)
         return change
+
+    @staticmethod
+    def _eased(leap, bent):
+        return replace(leap, ease=min(leap.ease * bent.ease, 0.8))
 
     def _crosses(self, row):
         """Whether the slide moves, and to another harmonic."""
@@ -268,7 +277,7 @@ class LivePlayer:
             except OutOfRange:                          # the mute was changed meanwhile
                 note = None
             if note is not None and s.stop is None and self._may_slur(s, note):
-                self.wanted = _Wanted(note, row, True, self._lead(note, row) if self.instrument.kind in BENDS else self.t)
+                self.wanted = _Wanted(note, row, True, self._lead(note, row))
                 return
         if self.wanted is not None:
             self.wanted.released = True
@@ -309,7 +318,7 @@ class LivePlayer:
         flat = 0.0
         if slurred and i.kind in BENDS and row != self.sound.row:
             bent = self.player._bent(note, self.sound.note, same, _chance(self.rng) if self.chance is None else self.chance)
-            glide, leap, flat = glide * bent.pace, replace(leap, ease=min(leap.ease * bent.ease, 0.8)), self.player._whole(row) * (2 ** (bent.flat / 1200) - 1)
+            glide, leap, flat = glide * bent.pace, self._eased(leap, bent), self.player._whole(row) * (2 ** (bent.flat / 1200) - 1)
         self.chance = None
         if not slurred:
             self.touch = None
@@ -322,16 +331,17 @@ class LivePlayer:
             glide = sum(path)
         late = -self.player._leaning(row, self.sound.row)[1] if slurred and self._crosses(row) else flat
         leant, self.lean = float(self._leant(now)), None
+        ahead, self.yields = (now - self.yields[0]) / RATE if slurred and self.yields else 0.0, None
         lips = glide if same and slides else style.slur if same and not eased else leap.lips
         if slurred:
             buzz, lasts = self.player._slur_buzz(row, note, leap, same, help_)
-            ease, back = (0.0 if path else style.slur_ease, EASE_BACK) if same and not eased else (leap.ease, leap.back)
+            ease, back = self.player._ease(leap, same, eased, path)
         else:
             buzz, lasts, ease, back = help_ * a.buzz * self.strength, BUZZ_TIME, 0.0, EASE_BACK
         before = self.ungated, *(self.last[k] for k in (kernel.LIP_FREQUENCY, kernel.LIP_OPENING, kernel.LIP_MASS))
         self.sound = _Sound(note, row, now, slurred, i.frequency(note.pitch, style.equal, row), buzz, lasts, leap.rise, leap.lead,
                             0.0 if note.stopped else help_ * a.push * self.strength,
-                            a.bloom * self.player._bloom(row, note.stopped) * (2 - self.strength), 0.0 if note.stopped else a.weight, ease, back, lips, before, approach, slide=path, late=late,
+                            a.bloom * self.player._bloom(row, note.stopped) * (2 - self.strength), 0.0 if note.stopped else a.weight, ease, back, lips, before, approach, ahead=ahead, slide=path, late=late,
                             late_time=FLAT_TIME if flat else LATE_TIME)
         drop, was = i.ways[row][2], None if self.held is None else i.ways[self.held[0]][2]
         if self.quiet > QUIET * RATE or approach is not None or self.held is None:
@@ -507,13 +517,16 @@ class LivePlayer:
         if s.slurred:
             c[kernel.BUZZ, 1:], c[kernel.BUZZ_LEAD], buzz = buzz * _smooth(since / s.buzz_rise), s.buzz_lead, 0.0
             c[kernel.BUZZ_FREQUENCY, 1:] = s.frequency * 2 ** (np.broadcast_to(bend, n) / 12)
-            gate = 1 - s.ease * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / s.ease_back)
+            gate = easing(since, s.ease, s.ease_back, s.ahead)
             if s.slide:
                 gate = gate * light_tongue(since - s.slide[0])
         else:
             gate = _smooth(since / ARTICULATIONS[s.note.articulation].attack) * (
                 1 + s.weight * (1 - 0.1 * s.note.layer) + s.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME)
                 - s.bloom * np.exp(-since / BLOOM_TIME))
+        if self.yields is not None:
+            first, ease, back = self.yields
+            gate = gate * easing((self.t + step - first) / RATE - LEAN_TIME, ease, back, LEAN_TIME)
         if self.touch is not None:
             gate = gate * light_tongue((self.t + step - self.touch[0]) / RATE - TOUCH_AHEAD, self.touch[1], BENDS[i.kind].into, BENDS[i.kind].out)
         if s.stop is not None:

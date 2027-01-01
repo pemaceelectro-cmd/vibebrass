@@ -21,10 +21,10 @@ def play(*notes, style=CALM, **kw):
     return Player(TRUMPET, CALIBRATION, style).render(notes, **kw)[0]
 
 
-def cents(x, begin, end, pitch, equal=0.0):
+def cents(x, begin, end, pitch, equal=0.0, least=0.95):
     f = TRUMPET.frequency(pitch, equal)
     found, steady = measure.pitch(x[int(begin * FS):int(end * FS)], FS, f)
-    assert steady > 0.95
+    assert steady > least
     return measure.cents(found, f)
 
 
@@ -132,7 +132,7 @@ def test_slurs_are_those_of_a_real_player():
     def one(item):
         seed, (a, b) = item
         x = play(Note(0, 0.5, a, 2, "legato"), Note(0.5, 0.5, b, 2), style=Style(seed=seed, breath_noise=0, valve_noise_db=-200))
-        found = [cents(x, t, t + 0.02, a) for t in (0.4, 0.474)]
+        found = [cents(x, t, t + 0.02, a, least=0.9) for t in (0.4, 0.474)]        # the note fades there
         level = np.sqrt(np.convolve(x * x, np.ones(960) / 960, "same"))
         return (found[1] - found[0]) * np.sign(b - a), 20 * np.log10(level[int(0.47 * FS):int(0.56 * FS)].min() / min(level[int(0.4 * FS)], level[int(0.8 * FS)]))
     valve, leap = ((70, 68), (75, 77), (62, 60)), ((72, 65), (70, 77), (69, 64))
