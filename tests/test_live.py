@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from vibebrass import audition
+from vibebrass import audition, wav
 from vibebrass.audition import EnsembleRequest, Listener, Request
 from vibebrass.calibration import measure
 from vibebrass.calibration.bank import Bank, digests
@@ -17,7 +17,7 @@ from vibebrass.live.midi import CONTROLS, Mapping, Translator, usual_switches
 from vibebrass.live.player import LivePlayer, tables
 from vibebrass.live.server import Server
 from vibebrass.model.instrument import OutOfRange
-from vibebrass.performance.player import Note, Player
+from vibebrass.performance.player import Note, Player, Style
 from vibebrass.plugin import instrument_file
 from vibebrass.presets import ensembles
 from vibebrass.presets.fields import PresetError
@@ -103,6 +103,13 @@ def test_notes_and_phrases_of_each_instrument(bank):
     assert sound.shape[1] == 2
     with pytest.raises(PresetError, match="out of reach"):
         listener.render(Request(horn, "note", note=100))
+
+
+def test_notes_are_heard_without_vibrato(bank):
+    sound, _ = Listener(bank).render(Request(LIBRARY.load("instrument", "trumpet_bb")))
+    t = np.arange(1.0, 1.85, 0.01)
+    cents = [measure.cents(measure.pitch(sound[int(x * wav.RATE):int((x + 0.05) * wav.RATE)], wav.RATE, 233.0)[0], 233.0) for x in t]
+    assert 2 * abs(np.mean((cents - np.mean(cents)) * np.exp(-2j * np.pi * Style().vibrato_hz * t))) < 3
 
 
 @pytest.mark.parametrize("entry", [e.id for e in LIBRARY.list("ensemble")])
