@@ -86,14 +86,15 @@ fs::path whereabouts(const fs::path& file, const fs::path& folder) {
 const std::vector<Offered>& offered() {
   static const std::vector<Offered> all = {
       {"One trumpet", {{"trumpet_bb", 1}}, Layout::Line, 1.3, Hall::ChamberHall, 2.8, 1.8},
-      {"Three trumpets", {{"trumpet_bb", 1}, {"trumpet_bb", 2}, {"trumpet_bb", 3}}, Layout::Line, 1.2, Hall::ChamberHall, 2.8, 1.8},
-      {"Four horns", {{"horn_double", 1}, {"horn_double", 2}, {"horn_double", 3}, {"horn_double", 4}}, Layout::Square, 1.3, Hall::ChamberHall, 2.8, 1.8},
+      {"Three trumpets", {{"trumpet_bb", 1}, {"trumpet_bb_2", 2}, {"trumpet_bb_3", 3}}, Layout::Line, 1.2, Hall::ChamberHall, 2.8, 1.8},
+      {"Four horns", {{"horn_double", 1}, {"horn_double_2", 2}, {"horn_double_3", 3}, {"horn_double_4", 4}}, Layout::Square, 1.3, Hall::ChamberHall, 2.8, 1.8},
+      {"Two tenor trombones", {{"trombone_tenor", 1}, {"trombone_tenor_2", 2}}, Layout::Line, 1.6, Hall::ChamberHall, 2.8, 1.8},
       {"Two trombones", {{"trombone_tenor", 1}, {"trombone_bass", 2}}, Layout::Line, 1.6, Hall::ChamberHall, 2.8, 1.8},
       {"Brass quintet",
-       {{"trumpet_bb", 1}, {"trumpet_bb", 2}, {"tuba_bb", 5}, {"trombone_tenor", 4}, {"horn_double", 3}},
+       {{"trumpet_bb", 1}, {"trumpet_bb_2", 2}, {"tuba_bb", 5}, {"trombone_tenor", 4}, {"horn_double", 3}},
        Layout::Arc, 1.3, Hall::ChamberHall, 2.8, 1.8},
       {"Eight brass players",
-       {{"trumpet_bb", 1}, {"trumpet_bb", 2}, {"trumpet_bb", 3}, {"horn_double", 4}, {"trombone_tenor", 6}, {"trombone_bass", 7}, {"tuba_bb", 8}, {"horn_double", 5}},
+       {{"trumpet_bb", 1}, {"trumpet_bb_2", 2}, {"trumpet_bb_3", 3}, {"horn_double", 4}, {"trombone_tenor", 6}, {"trombone_bass", 7}, {"tuba_bb", 8}, {"horn_double_2", 5}},
        Layout::TwoRows, 1.4, Hall::ConcertHall, 3.0, 3.0}};
   return all;
 }

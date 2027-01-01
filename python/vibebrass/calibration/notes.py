@@ -28,6 +28,8 @@ PITCH_CENTS, LEVEL_DB = 1.0, 0.3        # good enough
 SLUR_CENTS = 10.0
 TOO_HIGH = 1.02                         # the lips must also come down to the note from there: otherwise a loud attack can throw them to the harmonic above
 LIFTS = (0.0, 0.02, 0.04, 0.06, -0.01, -0.02, 0.07, 0.08, 0.10, 0.03, 0.05, 0.12)     # tried in turn
+LAST_LIFTS = (0.01, 0.005, 0.015)        # only if none of these does: some stopped notes of a horn speak between two of them,
+LAST_MUTED_LIFTS = (-0.005, -0.015)     # and some high notes with a plunger just under the open one
 TUBA_LIFTS = (0.0, 0.02, 0.04, 0.06, -0.02, *LIFTS[6:])       # its slurs click less so
 MUTED_LIFTS = (0.0, -0.02, 0.02, -0.03, 0.01, 0.03, 0.04, 0.06, -0.01, 0.05, 0.08, 0.10, -0.05)      # after that of the open note
 WORST_CENTS, WORST_DB, LARGEST_TRIM, LARGEST_STEP = 3.0, 1.0, 120.0, 60.0     # a note beyond these is on another harmonic, or does not hold
@@ -155,7 +157,12 @@ def settle(instrument, row, layers=range(len(LAYERS)), bare=None):
     """(settings of each layer, lift) of one way, or None if it does not speak. bare: what this gave for the same way without a mute."""
     start, first = (bare[0], (bare[1],)) if bare else (None, ())
     near = []
-    for lift in _lifts_for(instrument, first, 4 if bare and instrument.bare(row)[0] >= len(instrument.notes) else None):
+    other = bool(bare) and instrument.bare(row)[0] >= len(instrument.notes)       # a way that only a glissando needs
+    usual = _lifts_for(instrument, first, 4 if other else None)
+    last = LAST_LIFTS if not bare else () if other else [first[0] + d for d in LAST_MUTED_LIFTS]
+    for k, lift in enumerate((*usual, *last)):
+        if k >= len(usual) and near:
+            break
         if (found := _attempt(instrument, row, lift, layers, start)) is not None:
             if found[1] < SLUR_CENTS:
                 return found[0], lift

@@ -69,6 +69,16 @@ def proposed(found):
     return (brass or [d.number for d in found])[:LARGEST]
 
 
+def cast(found, playing=None):
+    """{number of a desk: id of its instrument}: as `suggest`, but the trumpets, tenor trombones and horns that play are different ones.
+    playing: numbers of the desks; None: those to begin with."""
+    out, playing = {}, proposed(found) if playing is None else playing
+    for desk in found:
+        id_ = suggest(desk)[0]
+        out[desk.number] = instruments.another(id_, [out[n] for n in playing if n in out]) if desk.number in playing else id_
+    return out
+
+
 def ensemble_of(found, ids, space="chamber_hall", layout="arc", human=1.0, vibrato=False, title=""):
     """An ensemble preset with one musician per desk, on channels 1, 2, 3... ids: the instrument of each."""
     names, rows = set(), []

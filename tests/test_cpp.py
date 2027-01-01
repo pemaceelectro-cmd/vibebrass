@@ -23,7 +23,7 @@ from vibebrass.plugin import container, instrument_file
 from vibebrass.presets.library import Library
 
 ROOT = Path(__file__).resolve().parents[1]
-NAMES = ("trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double", "tuba_bb")
+NAMES = ("trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double", "tuba_bb", "trumpet_bb_2", "trombone_tenor_2", "horn_double_4")
 KINDS = ("valved", "slide", "horn", "tuba")
 RATE = 48000
 EACH = ("channel", "level", "articulation", "mute", "breath", "vibrato", "automatic", "rate", "brightness", "hand")
@@ -315,7 +315,7 @@ def test_the_plugin_finds_the_instruments_and_offers_the_ensembles(built, tmp_pa
     (tmp_path / "broken.vbinst").write_bytes(b"nothing")
     lines = [line.split("|") for line in built("library", tmp_path, kind="checked").splitlines()]
     assert [x[1:] for x in lines if x[0] == "file"] == [
-        ["été.vbinst", "Contrabass tuba in B flat"], ["horn_double.vbinst", "Double horn in F and B flat"], ["broken.vbinst", "broken"]]
+        ["été.vbinst", "Contrabass tuba in B flat"], ["horn_double.vbinst", "Horn 1"], ["broken.vbinst", "broken"]]
     library = Library()
     known = {}
     for name in [e.id for e in library.list("ensemble")]:

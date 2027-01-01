@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "trumpet_bb_3",
+  "name": "Trumpet 3",
+  "description": "Trumpet in B flat, three valves. Notes as they sound. Brighter than the first.",
+  "provenance": "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model",
+  "parameters": {
+    "kind": "valved",
+    "playing": {
+      "levels_db": [
+        80.0,
+        86.0,
+        92.0,
+        98.0,
+        104.0
+      ],
+      "harmonic_cents": [
+        -3.0,
+        -5.0,
+        2.0,
+        6.0,
+        7.0,
+        0.0,
+        2.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "open_note": 46,
+      "lowest": 52,
+      "highest": 84,
+      "a4_hz": 440.0,
+      "slide_use": 0.3,
+      "level_slope_db": 2.0
+    },
+    "bore": {
+      "cup_volume_m3": 9.92e-07,
+      "throat_radius_m": 0.00183,
+      "throat_length_m": 0.006,
+      "backbore_length_m": 0.0764,
+      "entry_radius_m": 0.00415,
+      "leadpipe_length_m": 0.2336,
+      "tube_radius_m": 0.00583,
+      "tube_length_m": 0.5823,
+      "bell_length_m": 0.5332,
+      "bell_radius_m": 0.05965,
+      "bell_flare": 0.5193
+    },
+    "lips": {
+      "ratio_soft": 0.79,
+      "ratio_loud": 0.725,
+      "mass_kg_per_m2": 3.48,
+      "tension": 0.25,
+      "quality": 13.2,
+      "width_m": 0.013,
+      "mass_slope": 1.0,
+      "roundness_m": 9e-05
+    },
+    "sound": {
+      "brassiness": 1.1,
+      "breath_noise": 0.02,
+      "valve_noise_db": 48.0
+    },
+    "mutes": {
+      "straight": {
+        "level_db": -9.0,
+        "level_slope_db": 0.5,
+        "length_m": 0.12,
+        "inner_radius_m": 0.0095,
+        "outer_radius_m": 0.05,
+        "gap_m": 0.003
+      },
+      "cup": {
+        "level_db": -7.0,
+        "level_slope_db": 0.5,
+        "length_m": 0.12,
+        "inner_radius_m": 0.0105,
+        "outer_radius_m": 0.045,
+        "gap_m": 0.0025,
+        "cup_radius_m": 0.05,
+        "cup_volume_m3": 0.00012,
+        "rim_m": 0.01,
+        "cup_gap_m": 0.005
+      },
+      "harmon": {
+        "level_db": -19.0,
+        "level_slope_db": -4.0,
+        "length_m": 0.13,
+        "depth_m": 0.078,
+        "inner_radius_m": 0.0112,
+        "chamber_radius_m": 0.042,
+        "hole_radius_m": 0.0088,
+        "hole_length_m": 0.048
+      },
+      "plunger": {
+        "level_db": 0.0,
+        "level_slope_db": 0.0,
+        "cup_radius_m": 0.066,
+        "cup_volume_m3": 0.00012,
+        "rim_m": 0.01,
+        "closed_gap_m": 0.004,
+        "open_gap_m": 0.09,
+        "absorption": 0.3
+      }
+    }
+  }
+}

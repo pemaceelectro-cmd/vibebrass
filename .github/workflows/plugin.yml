@@ -79,7 +79,7 @@ jobs:
           $done = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS /LANG=english" -Wait -PassThru
           if ($done.ExitCode) { exit 1 }
           $folder = Get-ItemPropertyValue HKLM:\Software\VibeBrass InstrumentsDir
-          if ((Get-ChildItem "$folder\*.vbinst").Count -ne 5) { throw "instruments missing in $folder" }
+          if ((Get-ChildItem "$folder\*.vbinst").Count -ne 11) { throw "instruments missing in $folder" }
           foreach ($file in "$env:CommonProgramFiles\VST3\VibeBrass.vst3", "$env:CommonProgramFiles\CLAP\VibeBrass.clap", "$env:ProgramFiles\VibeBrass\VibeBrass.exe") {
             if (-not (Test-Path $file)) { throw "$file is missing" }
           }

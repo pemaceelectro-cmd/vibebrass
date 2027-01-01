@@ -2,8 +2,8 @@
   "schema_version": 1,
   "type": "instrument",
   "id": "trumpet_bb",
-  "name": "Trumpet in B flat",
-  "description": "Three valves. Notes as they sound.",
+  "name": "Trumpet 1",
+  "description": "Trumpet in B flat, three valves. Notes as they sound.",
   "provenance": "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model",
   "parameters": {
     "kind": "valved",

@@ -27,6 +27,8 @@ dragged, and everyone follows. "All in unison" gives everyone the same part, and
 ▶ Phrase plays a few chords. The musicians play once; then the room, the places, the levels and the microphones only cost a new mix. "Hear" chooses everyone, or one musician in the room.
 An ensemble uses the instruments as they were saved.
 
+Horn 1 to 4, Trumpet 1 to 3, and Tenor trombone 1 and 2 are different instruments of one kind, so that an ensemble does not sound like one player copied. "Add" gives the new musician one that nobody plays yet, if there is one, and a score gives its lines different ones. The list of each musician changes that. Among the second and following ones, "Harmonics" in the Instruments tab is how far each harmonic is out of tune.
+
 ## Microphones
 
 A stereo array and spot microphones, around one of the ensembles. They are moved and turned on the plan.

@@ -66,6 +66,7 @@ class Instrument:
     breath_noise: float = 0.02
     valve_noise_db: float = 48.0        # sound pressure at 1 m of a valve that lands
     mutes: dict = field(default_factory=dict)       # name: one of model/mutes.py
+    harmonic_cents: tuple = ()          # by which the harmonics, from the 2nd on, are out of tune on this one: two instruments of a kind never are in the same way
 
     kind = "valved"
     settling = 0.7                      # s, for a note to reach its level by itself: how long the calibration waits
@@ -168,11 +169,15 @@ class Instrument:
         third = np.array([1 in valves and 3 in valves for valves in VALVES])
         return own + third * self.slide_use * (exact - own)
 
+    def own_cents(self, harmonic):
+        """What sets the pitch of this instrument apart from that of whole harmonics."""
+        return self.harmonic_cents[harmonic - 2] if harmonic - 2 < len(self.harmonic_cents) else 0.0
+
     def natural_cents(self, note):
-        """Offset from equal temperament: whole harmonics, and the lengths of the valves."""
+        """Offset from equal temperament: whole harmonics, those of this instrument, and the lengths of the valves."""
         harmonic, drop = self.fingering(note)
         f = harmonic * C / (2 * (self.sounding_length + self.valve_lengths[drop]))
-        return 1200 * np.log2(f / equal_frequency(note, self.a4))
+        return 1200 * np.log2(f / equal_frequency(note, self.a4)) + self.own_cents(harmonic)
 
     def way_cents(self, row):
         """`natural_cents` of a way. A mute does not change what the player aims at."""
@@ -297,7 +302,8 @@ class SlideInstrument(Instrument):
         return self.way_cents(int(note) - self.lowest)
 
     def way_cents(self, row):
-        return self._rows[self.bare(row)[0]][5]
+        _, _, harmonic, _, _, cents = self._rows[self.bare(row)[0]]
+        return cents + self.own_cents(harmonic)
 
 
 SHORT_HARMONICS = (2, 3, 4, 6, 8, 9, 12)            # of the B flat side: its 5th and 10th are avoided, the usual fingerings have better ones
@@ -388,7 +394,7 @@ class HornInstrument(Instrument):
         note, harmonic, route = self.bare_ways[self.bare(row)[0]]
         side = self._sides[min(route // len(VALVES), 1)]
         f = harmonic * C / (2 * (side.sounding_length + side.valve_lengths[route % len(VALVES)]))
-        return 1200 * np.log2(f / equal_frequency(note - self.stopped(route), self.a4))
+        return 1200 * np.log2(f / equal_frequency(note - self.stopped(route), self.a4)) + self.own_cents(harmonic)
 
     def level_db(self, note, layer, row=None):
         closed = row is not None and self.stopped(self.ways[row][2])

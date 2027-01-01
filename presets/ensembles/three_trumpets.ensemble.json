@@ -3,7 +3,7 @@
   "type": "ensemble",
   "id": "three_trumpets",
   "name": "Three trumpets",
-  "description": "Side by side.",
+  "description": "Side by side. Three different trumpets.",
   "provenance": "Own arrangement of the instruments of VibeBrass",
   "references": {
     "microphones": "chamber_ortf"
@@ -28,7 +28,7 @@
       },
       {
         "name": "Trumpet 2",
-        "instrument": "trumpet_bb",
+        "instrument": "trumpet_bb_2",
         "channel": 2,
         "level_db": 0.0,
         "style": {
@@ -44,7 +44,7 @@
       },
       {
         "name": "Trumpet 3",
-        "instrument": "trumpet_bb",
+        "instrument": "trumpet_bb_3",
         "channel": 3,
         "level_db": 0.0,
         "style": {

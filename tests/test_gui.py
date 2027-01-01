@@ -275,7 +275,7 @@ def test_a_factory_preset_is_saved_as_a_copy_and_then_in_place(app, monkeypatch)
     choice.form.changed(choice.field, e.doc["id"])
     assert other.musicians[0]["instrument"] == e.doc["id"]
     app.play("phrase")
-    assert set(app.worker.requests[-1].instruments) == {"trumpet_bb", e.doc["id"]}
+    assert set(app.worker.requests[-1].instruments) == {"trumpet_bb_2", "trumpet_bb_3", e.doc["id"]}
 
 
 def test_leaving_unsaved_changes_asks(app, monkeypatch):
@@ -445,6 +445,7 @@ def test_musicians_are_added_changed_and_removed(app):
         e.buttons["Add"].invoke()
     assert len(e.scene.players) == 8 and e.buttons["Add"].instate(["disabled"]) and sorted(m["channel"] for m in e.musicians) == list(range(1, 9))
     assert len({m["name"] for m in e.musicians}) == 8
+    assert sorted(m["instrument"] for m in e.musicians) == sorted(["horn_double", "horn_double_2", "horn_double_3", "horn_double_4"] * 2)     # never one more often than another
     e.buttons["One channel each"].invoke()
     assert [m["channel"] for m in e.musicians] == list(range(1, 9))
     first = e.musicians[e.at]["name"]
@@ -517,7 +518,7 @@ def test_an_ensemble_is_heard_through_the_microphones_on_the_screen(app):
     type_in(e.form, ("array", "gain_db"), "-2")
     app.play("phrase")
     r = app.worker.requests[-1]
-    assert r.ensemble["id"] == "four_horns" and r.microphones["parameters"]["array"]["gain_db"] == -2 and set(r.instruments) == {"horn_double"}
+    assert r.ensemble["id"] == "four_horns" and r.microphones["parameters"]["array"]["gain_db"] == -2 and set(r.instruments) == {"horn_double", "horn_double_2", "horn_double_3", "horn_double_4"}
     e.app.host.current(app.host_ids.index("brass_octet"))
     app.host.event_generate("<<ComboboxSelected>>")
     settle(app)
@@ -756,7 +757,7 @@ def test_a_score_gives_one_musician_per_line(app, score_tab):
     assert "12 bars" in app.status.cget("text") and tab.title.cget("text").startswith("Fanfare for five")
     asked = tab.request()
     assert asked.desks == (1, 2, 3, 4, 5) and not asked.tracks and not asked.dry
-    assert [m["instrument"] for m in asked.ensemble["parameters"]["musicians"]] == ["trumpet_bb", "trumpet_bb", "horn_double", "trombone_tenor", "tuba_bb"]
+    assert [m["instrument"] for m in asked.ensemble["parameters"]["musicians"]] == ["trumpet_bb", "trumpet_bb_2", "horn_double", "trombone_tenor", "tuba_bb"]
     tab.toggle([1])
     tab.tree.selection_set("2")
     settle(app)
