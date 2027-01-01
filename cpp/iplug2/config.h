@@ -1,8 +1,8 @@
 // VibeBrass plug-in configuration (read by iPlug2 and by the resource compiler).
 #define PLUG_NAME "VibeBrass"
 #define PLUG_MFR "VibeOrgan"
-#define PLUG_VERSION_HEX 0x00000103
-#define PLUG_VERSION_STR "0.1.3"
+#define PLUG_VERSION_HEX 0x00000104
+#define PLUG_VERSION_STR "0.1.4"
 #define PLUG_UNIQUE_ID 'VbBr'
 #define PLUG_MFR_ID 'VbOr'
 #define PLUG_URL_STR "https://github.com/pemaceelectro-cmd/vibebrass"
