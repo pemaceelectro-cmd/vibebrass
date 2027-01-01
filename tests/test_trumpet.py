@@ -80,7 +80,7 @@ def test_notes_start_soon_enough():
     def one(pitch):
         return measure.rise_time(play(Note(0, 0.8, pitch))[:int(0.7 * FS)], FS)
     times = run(one, TRUMPET.notes)
-    assert max(times) < 0.07 and max(times[70 - TRUMPET.lowest:]) < 0.035
+    assert max(times) < 0.09 and max(times[70 - TRUMPET.lowest:]) < 0.06
 
 
 def test_slurs_dip_slightly():

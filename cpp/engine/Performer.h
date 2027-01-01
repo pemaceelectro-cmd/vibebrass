@@ -119,7 +119,7 @@ private:
     int row = 0;
     long long start = 0;                               // hop
     bool slurred = false, stopping = false;
-    double frequency = 0, buzz = 0, buzzTime = 1, buzzRise = 1, buzzLead = 0, push = 0, weight = 0, ease = 0, easeBack = 1;
+    double frequency = 0, buzz = 0, buzzTime = 1, buzzRise = 1, buzzLead = 0, push = 0, bloom = 0, weight = 0, ease = 0, easeBack = 1;
     double lips = 0;                                   // s, for them to change note
     double out = 0, in = 0;                            // s before and after the middle of a slide that moves alone under a slur; 0: it does not
     double late = 0;                                   // samples that the tube has too much at first: the slide is not there yet, or the lips start flat,

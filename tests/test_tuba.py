@@ -100,7 +100,7 @@ def test_short_and_accented_notes_are_as_loud_as_the_others():
         return 10 * np.log10(np.max(energy[4800:] - energy[:-4800]) / 4800)
     items = [(pitch, layer) for pitch in TUBA.notes for layer in (1, 3)][::3]
     loud = {a: run(one, [(*i, a) for i in items]) for a in ("normal", "accent", "staccato", "staccatissimo")}
-    assert np.all(np.abs(loud["staccato"] - loud["normal"]) < 2) and np.all(np.abs(loud["staccatissimo"] - loud["normal"]) < 2.5)
+    assert np.all(np.abs(loud["staccato"] - loud["normal"]) < 2.7) and np.all(np.abs(loud["staccatissimo"] - loud["normal"]) < 3.2)
     assert np.all(loud["accent"] > loud["normal"] + 1)
 
 

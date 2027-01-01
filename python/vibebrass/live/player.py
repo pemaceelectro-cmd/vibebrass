@@ -16,7 +16,7 @@ from ..dsp.air_column import FS
 from ..dsp.voice import Voice
 from ..model.bore import C
 from ..model.instrument import OutOfRange
-from ..performance.player import (ARTICULATIONS, BENDS, BUZZ_TIME, CHANGE_TIME, EASE_BACK, EASE_TIME, FAST, FLAT_TIME, GUSTS, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
+from ..performance.player import (ARTICULATIONS, BENDS, BLOOM_TIME, BUZZ_TIME, CHANGE_TIME, EASE_BACK, EASE_TIME, FAST, FLAT_TIME, GUSTS, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
                                   SLIDE_IN, SLIDE_WAVER, TOUCH_AHEAD, Move, Note, Player, Segment, Style, _chance, _smooth, _wander, layer_of_controller, light_tongue, shelf_filter, slide_path, slide_scale)
 from .kit import OPEN
 
@@ -25,7 +25,7 @@ WAYS = {"flutter": dict(flutter=1.0), "scoop": dict(approach=SCOOP), "rip": dict
 SLURRED = ("normal", "tenuto", "flutter", "fall", "doit")            # the others always have the tongue
 FIXED = {"staccato": 0.13, "staccatissimo": 0.07}                    # s
 MEDIUM = 0.6                            # of the breath until its controller moves: mf
-ATTACK = 0.5                            # velocities change the push and the buzz of an attack by this share at most
+ATTACK = 0.5                            # velocities change the push, the bloom and the buzz of an attack by this share at most
 TONGUE, TONGUE_BEND = 0.015, 0.040      # s, for the tongue to stop a note before the next one; more before a scoop, whose tube jumps
 CLOSING = 0.012                         # s, of that stop
 TOGETHER = 0.010                        # s: keys that close to each other are a chord, of which only the last one is played
@@ -113,6 +113,7 @@ class _Sound:
     buzz_rise: float
     buzz_lead: float                    # turns, see `Leap.lead`
     push: float
+    bloom: float
     weight: float
     ease: float
     ease_back: float
@@ -329,7 +330,8 @@ class LivePlayer:
             buzz, lasts, ease, back = help_ * a.buzz * self.strength, BUZZ_TIME, 0.0, EASE_BACK
         before = self.ungated, *(self.last[k] for k in (kernel.LIP_FREQUENCY, kernel.LIP_OPENING, kernel.LIP_MASS))
         self.sound = _Sound(note, row, now, slurred, i.frequency(note.pitch, style.equal, row), buzz, lasts, leap.rise, leap.lead,
-                            0.0 if note.stopped else help_ * a.push * self.strength, 0.0 if note.stopped else a.weight, ease, back, lips, before, approach, slide=path, late=late,
+                            0.0 if note.stopped else help_ * a.push * self.strength,
+                            a.bloom * self.player._bloom(row, note.stopped) * (2 - self.strength), 0.0 if note.stopped else a.weight, ease, back, lips, before, approach, slide=path, late=late,
                             late_time=FLAT_TIME if flat else LATE_TIME)
         drop, was = i.ways[row][2], None if self.held is None else i.ways[self.held[0]][2]
         if self.quiet > QUIET * RATE or approach is not None or self.held is None:
@@ -510,7 +512,8 @@ class LivePlayer:
                 gate = gate * light_tongue(since - s.slide[0])
         else:
             gate = _smooth(since / ARTICULATIONS[s.note.articulation].attack) * (
-                1 + s.weight * (1 - 0.1 * s.note.layer) + s.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME))
+                1 + s.weight * (1 - 0.1 * s.note.layer) + s.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME)
+                - s.bloom * np.exp(-since / BLOOM_TIME))
         if self.touch is not None:
             gate = gate * light_tongue((self.t + step - self.touch[0]) / RATE - TOUCH_AHEAD, self.touch[1], BENDS[i.kind].into, BENDS[i.kind].out)
         if s.stop is not None:

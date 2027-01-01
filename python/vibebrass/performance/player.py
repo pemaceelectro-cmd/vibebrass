@@ -17,6 +17,14 @@ RATE = FS / kernel.HOP                  # Hz, of the controls
 TOP = len(LAYERS) - 1
 SHELF_DB, SHELF_HZ = 7.0, 2000.0        # of the brightness at its ends
 PUSH_TIME = 0.05                        # s
+# A tongued note of a real player starts soon but not at its full level: it blooms. After 438 single notes (TinySOL) and some 1600 notes of chorales (ChoraleBricks):
+# 6 dB below its level in 20 to 50 ms, 1 dB below only after 50 to 150 ms, and its treble comes last. So part of the breath is missing at first
+# (`Articulation.bloom`), and comes within BLOOM_TIME. Less of it is missing for a note that is slow to rise by itself; for a tuba only
+# the high notes have some: the others are already slower than real ones. Staccatos are left as they were: short, they need their level at once.
+BLOOM_TIME = 0.05                       # s
+BLOOMING = 0.2                          # s: a shorter note has less of it, or it would never be as loud as the others
+STOPPED_BLOOM = 0.5                     # factor for a horn stopped by hand, whose level falls more with the breath
+BLOOM = {"slide": (1.0, 0.18), "tuba": (0.5, 0.15)}      # factor; s that a note takes to rise by itself (`rise`), from which nothing is missing
 GUSTS = 0.006                           # of the breath, log10 of a factor: the small wavering of a held note
 # A note builds up from nothing, over many round trips in the tube. To help it, the lips part from closed and buzz (BUZZ_TIME). More pressure at first would
 # help too, but it makes a loud, bright burst, heard as a click: there is little of it.
@@ -152,22 +160,23 @@ LEAPS = {"valved": VALVED_LEAPS, "slide": SLIDE_LEAPS, "horn": HORN_LEAPS, "tuba
 @dataclass(frozen=True, kw_only=True)
 class Articulation:
     length: float = 0.95                # share of the written duration
-    attack: float = 0.005               # s, the tongue leaves the lips
-    push: float = 0.1                   # extra pressure when the note starts, as a share
+    attack: float = 0.015               # s, the tongue leaves the lips
+    push: float = 0.0                   # extra pressure when the note starts, as a share
     buzz: float = 1.6                   # see BUZZ_TIME
     release: float = 0.035              # s
+    bloom: float = 0.4                  # share of the breath that is still missing when the note starts, see BLOOM_TIME
     layers: float = 0.0                 # louder by so many dynamics
     weight: float = 0.0                 # extra pressure during the whole note, as a share: loud without a burst at the start
 
 
 ARTICULATIONS = {
     "normal": Articulation(),
-    "legato": Articulation(length=1.0, attack=0.015, push=0.0, buzz=0.8),
-    "tenuto": Articulation(length=1.0, attack=0.010, push=0.0, buzz=1.2),
-    "accent": Articulation(length=0.9, push=0.15, buzz=1.8, layers=0.3, weight=0.12),
-    "staccato": Articulation(length=0.5, buzz=2.0, release=0.020, weight=0.12),
-    "staccatissimo": Articulation(length=0.28, buzz=2.4, release=0.014, weight=0.14),
-    "glissando": Articulation(length=1.0, attack=0.010, push=0.0, buzz=1.2),        # starts as a tenuto; its end slides to the next note
+    "legato": Articulation(length=1.0, attack=0.020, buzz=0.8, bloom=0.45),
+    "tenuto": Articulation(length=1.0, attack=0.018, buzz=1.2),
+    "accent": Articulation(length=0.9, attack=0.008, buzz=1.8, bloom=0.2, layers=0.3, weight=0.12),
+    "staccato": Articulation(length=0.5, attack=0.005, push=0.1, buzz=2.0, bloom=0.0, release=0.020, weight=0.12),
+    "staccatissimo": Articulation(length=0.28, attack=0.005, push=0.1, buzz=2.4, bloom=0.0, release=0.014, weight=0.14),
+    "glissando": Articulation(length=1.0, attack=0.018, buzz=1.2),        # starts as a tenuto; its end slides to the next note
 }
 
 
@@ -600,6 +609,11 @@ class Player:
                     float(np.exp((CAREFUL_SPREAD if b.careful else PACE_SPREAD) * chance[3])),
                     float(min(np.exp(EASE_SPREAD * chance[2]), 1.0 if b.careful else MOST_EASED)))
 
+    def _bloom(self, row, stopped=False):
+        """Factor on the bloom of a note."""
+        share, slowest = BLOOM.get(self.instrument.kind, (1.0, 0.25))
+        return share * (STOPPED_BLOOM if stopped else 1.0) * float(np.clip((slowest - self.calibration.rise[row, 2]) / (slowest - HELPED), 0, 1))
+
     def _whole(self, row):
         """Samples of the round trip of a way, which its harmonic divides."""
         note, harmonic, _ = self.instrument.ways[row]
@@ -793,7 +807,8 @@ class Player:
                 ease, back = (0.0 if shifted else style.slur_ease, EASE_BACK) if same and not eased else (leap.ease, leap.back)
                 gate[on] = 1 - ease * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / back)
             else:
-                gate[on] = _smooth(since / a.attack) * (1 + weight * (1 - 0.1 * s.note.layer) + urge * a.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME))
+                gate[on] = _smooth(since / a.attack) * (1 + weight * (1 - 0.1 * s.note.layer) + urge * a.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME)
+                                                        - a.bloom * self._bloom(ways[k], s.note.stopped) * min((s.stop - s.start) / BLOOMING, 1) * np.exp(-since / BLOOM_TIME))
                 c[kernel.LIP_OPENING, here[t[here] < s.start]] = 0.0
             if following is None or not following.slurred:
                 off = here[t[here] >= s.stop - a.release]
