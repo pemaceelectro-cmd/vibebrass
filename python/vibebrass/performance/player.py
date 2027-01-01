@@ -17,6 +17,7 @@ RATE = FS / kernel.HOP                  # Hz, of the controls
 TOP = len(LAYERS) - 1
 SHELF_DB, SHELF_HZ = 7.0, 2000.0        # of the brightness at its ends
 PUSH_TIME = 0.05                        # s
+GUSTS = 0.006                           # of the breath, log10 of a factor: the small wavering of a held note
 # A note builds up from nothing, over many round trips in the tube. To help it, the lips part from closed and buzz (BUZZ_TIME). More pressure at first would
 # help too, but it makes a loud, bright burst, heard as a click: there is little of it.
 # A slur has no tongue: the player eases the breath (`slur_ease`, `Leap.ease`) within EASE_TIME and gives it back over EASE_BACK, so that the new note
@@ -630,7 +631,7 @@ class Player:
         t = np.arange(n) / RATE
         c, route = np.zeros((kernel.CONTROLS, n)), np.zeros((2, n), np.int64)
         waver = style.life * (SLIDE_WAVER if i.kind == "slide" else 1.0) * (2.0 * _wander(rng, n, 1.7) + 1.0 * _wander(rng, n, 9.0))
-        gusts = 10 ** (style.life * 0.012 * _wander(rng, n, 3.0))
+        gusts = 10 ** (style.life * GUSTS * _wander(rng, n, 3.0))
         depth = np.zeros(n) + (1.0 if wheel is None and not style.automatic_vibrato else 0.0)
         if wheel is not None:
             depth = np.interp(t, *wheel)

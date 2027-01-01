@@ -16,7 +16,7 @@ from ..dsp.air_column import FS
 from ..dsp.voice import Voice
 from ..model.bore import C
 from ..model.instrument import OutOfRange
-from ..performance.player import (ARTICULATIONS, BENDS, BUZZ_TIME, CHANGE_TIME, EASE_BACK, EASE_TIME, FAST, FLAT_TIME, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
+from ..performance.player import (ARTICULATIONS, BENDS, BUZZ_TIME, CHANGE_TIME, EASE_BACK, EASE_TIME, FAST, FLAT_TIME, GUSTS, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
                                   SLIDE_IN, SLIDE_WAVER, TOUCH_AHEAD, Move, Note, Player, Segment, Style, _chance, _smooth, _wander, layer_of_controller, light_tongue, shelf_filter, slide_path, slide_scale)
 from .kit import OPEN
 
@@ -71,7 +71,7 @@ def tables(kit):
     style, rng, n = Style(), np.random.default_rng(1), int(TABLE * RATE)
     player = Player(kit.instrument, kit.calibration, style)
     waver = SLIDE_WAVER if kit.instrument.kind == "slide" else 1.0
-    out = _Tables(_endless(waver * (2.0 * _wander(rng, n, 1.7) + _wander(rng, n, 9.0))), _endless(10 ** (0.012 * _wander(rng, n, 3.0))),
+    out = _Tables(_endless(waver * (2.0 * _wander(rng, n, 1.7) + _wander(rng, n, 9.0))), _endless(10 ** (GUSTS * _wander(rng, n, 3.0))),
                   _endless(1 + 0.04 * _wander(rng, n, 1.0)), player._flutter(rng, np.arange(n) / RATE, 1.0))
     i = kit.instrument
     for row, (pitch, _, route) in enumerate(i.bare_ways):

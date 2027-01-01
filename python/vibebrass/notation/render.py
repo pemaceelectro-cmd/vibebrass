@@ -161,7 +161,7 @@ class Renderer:
             total = np.zeros((1, size), np.float32)
             for k, p in enumerate(players):
                 if only is None or only == k:
-                    total[0, :len(p.ahead)] += p.ahead
+                    total[0, :len(p.ahead)] += np.float32(10 ** (p.bell.dry_db / 20)) * p.ahead
             return iter([total])
 
         tell("Mixing" if request.dry else "Mixing in the room")

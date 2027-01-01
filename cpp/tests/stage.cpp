@@ -46,6 +46,8 @@ int main(int count, char** a) {
   std::vector<double> left(n), right(n), both(2 * n);
   std::vector<const double*> from;
   for (std::size_t k = 0; k < rows; ++k) from.push_back(x.data() + k * n);
+  for (std::size_t k = 0; k < rows; ++k)
+    for (std::size_t i = 0; i < n; ++i) x[k * n + i] *= vb::balance(kinds[k / 2], true);
   double* out[2] = {left.data(), right.data()};
   room.process(from.data(), out, static_cast<int>(n));
   for (std::size_t i = 0; i < n; ++i) both[2 * i] = left[i], both[2 * i + 1] = right[i];

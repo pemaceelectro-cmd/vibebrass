@@ -3,10 +3,12 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from scipy.signal import lfilter
 
 from vibebrass.acoustics.paths import image_sources, mirrors
 from vibebrass.acoustics.scene import ROOMS
 from vibebrass.calibration import measure
+from vibebrass.dsp.air_column import FS
 from vibebrass.performance.ensemble import LATEST, Ensemble, Musician, Part
 from vibebrass.performance.player import Note, Player, Style, segments
 from vibebrass.performance.stage import BELLS, LAYOUTS, Bell, Placed, Seat, behind, bell_axis, on_stage, seats, share_of_axis
@@ -191,6 +193,32 @@ def test_without_the_option_nothing_changes():
     parts = {1: [Note(0, 0.3, 70)], 2: [Note(0, 0.3, 95)]}
     out = Ensemble([Musician(*TRUMPET, 1), Musician(*TRUMPET, 2)]).play(parts)
     assert out.refused == {1: parts[2]}
+
+
+def loudness(x):
+    """dB, of ITU-R BS.1770 without its gate, at 48 kHz. x: [side, sample]."""
+    x = lfilter([1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585], x)
+    return 10 * np.log10(np.sum(np.mean(lfilter([1, -2, 1], [1, -1.99004745483398, 0.99007225036621], x) ** 2, axis=-1)))
+
+
+def test_the_instruments_are_equally_loud():
+    """At mf, in a room and without one. The room makes each note louder or softer, so many are needed for the mean; without the gains the instruments are 5 dB apart."""
+    heard, dry = [], []
+    for one in (TRUMPET, TENOR, HORN, TUBA):
+        low, high = one[0].lowest, one[0].highest
+        notes = [Note(0.45 * k, 0.38, p, 2) for k, p in enumerate(range(low + 3, high - 2, 2))]
+        every = Ensemble([Musician(*one, c, CALM) for c in range(1, 4)], human=0).play({1: notes, 3: notes})
+        heard.append(np.mean([loudness(every.in_room(ROOM, SETUP, CONDUCTOR, 0.0, k)) for k in (0, 2)]))
+        dry.append(loudness(every.players[0].ahead[None]) + every.players[0].bell.dry_db)
+    assert np.ptp(heard) < 2.2 and np.ptp(dry) < 1.6, (heard, dry)
+
+
+def test_a_held_note_hardly_wavers():
+    for one in (TRUMPET, TENOR, HORN, TUBA):
+        pitch = (one[0].lowest + one[0].highest) // 2
+        x = Player(*one).render([Note(0, 2.4, pitch, 2)])[0][int(0.4 * FS):int(2.2 * FS)]
+        level = [measure.level_db(part) for part in np.array_split(x, 36)]
+        assert 0.05 < np.std(level) < 0.3
 
 
 def test_the_humanisation_is_adjustable():

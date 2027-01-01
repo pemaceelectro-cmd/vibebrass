@@ -11,7 +11,7 @@ constexpr double kAttack = 0.5, kTongue = 0.015, kTongueBend = 0.040, kClosing =
 constexpr double kDeepest = 40.0, kAutomatic = 12.0;               // cents
 constexpr double kShelfDb = 7.0, kShelfHz = 2000.0;
 constexpr double kPushTime = 0.05, kEaseTime = 0.005, kEaseBack = 0.040, kBuzzTime = 0.05, kSlurBuzzTime = 0.04, kPeriods = 6;
-constexpr double kHelped = 0.1, kFast = 2.0;
+constexpr double kHelped = 0.1, kFast = 2.0, kGusts = 0.006;
 constexpr double kVibratoHz = 5.2;
 constexpr double kFlutterHz = 25.0, kFlutterDepth = 0.85, kFlutterPush = 0.35, kFlutterTime = 0.08;
 constexpr double kSlur = 0.020, kSlurEase = 0.2, kValve = 0.020, kGlide = 0.030, kThumbTime = 0.060, kThumbPace = 0.090;
@@ -35,7 +35,7 @@ constexpr double kOffDown = 1.0, kOffUp = 0.5, kMostDown = 0.3, kMostUp = 0.2, k
 constexpr double kSoftDown = 0.65, kSoftUp = 0.5, kSoftLeast = 0.4, kSoftMost = 0.7;
 // Round robin, standard deviations of a full one: loudness (dynamics), pitch (cents); shares of the push and of the buzz of the lips, of the time of
 // the tongue, of the length of a staccato. Assumed.
-constexpr double kLoudSpread = 0.14, kPitchSpread = 2.5, kUrgeSpread = 0.15, kTongueSpread = 0.25, kLengthSpread = 0.08;
+constexpr double kLoudSpread = 0.07, kPitchSpread = 2.5, kUrgeSpread = 0.15, kTongueSpread = 0.25, kLengthSpread = 0.08;
 constexpr double kReference = 2e-5;                    // Pa
 constexpr int kStep = 3, kFar = 9;                     // semitones
 
@@ -102,7 +102,7 @@ Life::Life(bool none) : plain(none) {
   turns = 0.0;
   for (std::size_t i = 0; i < size; ++i) {
     waver[i] = static_cast<float>(2.0 * a[i] + b[i]);
-    gusts[i] = static_cast<float>(std::pow(10.0, 0.012 * c[i]));
+    gusts[i] = static_cast<float>(std::pow(10.0, kGusts * c[i]));
     pace[i] = static_cast<float>(1 + 0.04 * d[i]);
     turns += whole * kFlutterHz * (1 + 0.08 * e[i]) / kHopRate;
     strength[i] = static_cast<float>(within(kFlutterDepth * (1 + 0.15 * f[i]), 0, 0.95));
