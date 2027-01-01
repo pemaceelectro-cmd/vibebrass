@@ -14,7 +14,7 @@ Changes can be undone (Ctrl+Z, Ctrl+Y). A preset of VibeBrass is never changed: 
 | Resonances | Input impedance of the open tube. The ticks are the harmonics of the open note. The player sounds a little above the resonances, so the tube is a little longer than they ask |
 | Intonation | Each note with its usual fingering, against equal temperament. A click shows the fingering and chooses the note to play |
 
-▶ Note (F5) and ▶ Phrase (F6) compute a sound with the dynamics and the mute that are chosen, dry at one metre or in a hall. All sounds are played at the same level.
+▶ Note (F5) and ▶ Phrase (F6) compute a sound with the dynamics and the mute that are chosen, dry at one metre or in a hall, without vibrato. All sounds are played at the same level.
 
 After a change of the bore, of the lips or of the playing, the notes have to be calibrated again: only those that are heard are, and the result is kept in `VibeBrass/cache`. A few seconds are usual for
 a phrase of the trumpet. Noises need no calibration. A note that no setting of the lips can play is named instead of being played wrong.

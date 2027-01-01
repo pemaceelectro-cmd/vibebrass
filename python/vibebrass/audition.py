@@ -10,7 +10,7 @@ import numpy as np
 from .calibration.bank import Bank
 from .model.instrument import LAYERS
 from .performance.ensemble import Ensemble, Musician, Part
-from .performance.player import Note, Player, Style
+from .performance.player import Note, Player
 from .presets import ensembles, instruments
 from .presets import microphones as microphone_presets
 from .presets.fields import PresetError
@@ -142,7 +142,7 @@ class Listener:
         stopped, mute = request.mute == STOPPED, "" if request.mute == STOPPED else request.mute
         notes = [Note(start, lasts, pitch, request.layer, how, stopped, mute, (0.0, 1.0) if lasts > 1 else 0.5) for pitch, start, lasts, how in wanted if low <= pitch <= high]
         ready = self.bank.ready(doc, {n.pitch for n in notes}, (mute,) if mute else (), tell=tell)
-        player = Player(ready.instrument, ready.calibration, Style(vibrato_cents=10.0, automatic_vibrato=True))
+        player = Player(ready.instrument, ready.calibration)
         silent = {n.pitch for n in player.refused(notes)}
         notes = [n for n in notes if n.pitch not in silent]
         if not notes:
