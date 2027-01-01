@@ -241,6 +241,11 @@ The single players and their samples are the same as before.
   middle case (13 ms in the first version). A unison is also spread over 8 cents, evenly, so that two players are heard as two. Time is bent as a whole: slurs stay slurs.
 - **Humanisation.** One number, `Ensemble(human=...)`, scales all these differences, in unison or not: 0 is exact, 1 as above, 3 the most. Each musician departs on its own, by chance.
   Notes then start up to 120 ms early or late at 3, but never by more than a fifth of the time to the next note. Even at 0, the breath and the lips of each player still waver (`Style.life`). These values are assumptions.
+- **Balance.** At the same dynamics the instruments are equally loud, within 1 to 2 dB, by the loudness of ITU-R BS.1770 at mf over their whole range. Their sounds at 1 m were within 3 dB, but in a room they were
+  5 to 6 dB apart: most of a horn goes backwards, and trombones point at the hall. `BELLS` in `performance/stage.py` has a gain for each, in a room (trombones -1.8 dB, horn +3, tuba +0.7, trumpet 0) and without one
+  (-1.6, +1, -0.8, 0); the plug-in has the same. The timbre is unchanged, since only the mix is, and the level of each musician adds to it.
+- **Small changes of loudness** were halved on 2027-01-01, as the listener found them too large: on a held note (`GUSTS`, 0.1 to 0.2 dB, up to 0.5 in the lowest notes), from one musician to another (0.06 dynamics, a third of a
+  dB) and, in the plug-in, from one attack to the next (0.3 dB with the usual round robin, 1 dB between the softest and the loudest of 30). What the room does is left alone: its resonances still set two notes apart by 1 to 2 dB in the usual case.
 - **Intonation.** `Musician.style` has `equal` at 0.5: players who listen to each other correct half of what their instruments do, by assumption. A chord of natural harmonics would
   otherwise have notes 14 cents flat beside others 20 cents sharp. 0 gives them back.
 - **Places.** `line`, `square` (its corners for four players, filled from the front otherwise), `arc` (all facing the conductor) and `two_rows` (those behind between those in front), 1.3 m apart,

@@ -57,10 +57,13 @@ class Bell:
     yaw: float                          # degrees, positive to the right as the hall sees it
     tilt: float                         # degrees, positive upwards
     height: float                       # m
+    balance_db: float = 0.0             # gain that makes the instruments equally loud in a room, at the same dynamics,
+    dry_db: float = 0.0                 # and without a room, where only the sound on the axis is heard
 
 
 # By `Instrument.kind`. Usual ways of holding them: a horn points behind the player, on their right-hand side, and a tuba up.
-BELLS = {"valved": Bell(0.0, -10.0, 1.45), "slide": Bell(0.0, -5.0, 1.4), "horn": Bell(-150.0, -10.0, 0.9), "tuba": Bell(0.0, 75.0, 1.4)}
+# The gains were set by the loudness of ITU-R BS.1770 at mf, over the range of each instrument and the seats of five players, in the four rooms of the plug-in.
+BELLS = {"valved": Bell(0.0, -10.0, 1.45), "slide": Bell(0.0, -5.0, 1.4, -1.8, -1.6), "horn": Bell(-150.0, -10.0, 0.9, 3.0, 1.0), "tuba": Bell(0.0, 75.0, 1.4, 0.7, -0.8)}
 
 
 @dataclass(frozen=True)
@@ -176,6 +179,6 @@ def on_stage_in_blocks(room, setup, conductor, players, tail=2.0, only=None):
         sources, out = np.zeros((2 * len(heard), count)), np.zeros((2, count))
         for k, p in enumerate(heard):
             for row, x in ((2 * k, p.ahead[begin:begin + count]), (2 * k + 1, p.back[begin:begin + count])):
-                sources[row, :len(x)] = x
+                sources[row, :len(x)] = 10 ** (p.bell.balance_db / 20) * x
         reverb.process(sources, out)
         yield out

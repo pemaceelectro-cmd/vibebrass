@@ -256,6 +256,17 @@ def test_round_robin(play):
     assert np.std(level[1]) > 3 * np.std(level[0]) and np.ptp(level[1]) < 4
 
 
+def test_without_a_room_the_instruments_have_the_gains_of_python(play):
+    """Each one plays alone: its level against that of the sound at 1 m."""
+    gains = []
+    for name, kind in (("trumpet_bb", "valved"), ("trombone_tenor", "slide"), ("horn_double", "horn"), ("tuba_bb", "tuba")):
+        _, instrument, _ = instrument_file.read(path(name))
+        pitch = (instrument.lowest + instrument.highest) // 2
+        x, _ = play([name], [(0.0, 0x90, pitch, 64)], 0.9)
+        gains.append(measure.level_db(x[0, int(0.5 * RATE):]) - instrument.level_db(pitch, 2) - BELLS[kind].dry_db)
+    assert np.ptp(gains) < 0.6, gains
+
+
 def test_controllers(play):
     x, said = play(["trumpet_bb"], [(0.0, 0x90, 65, 100), (0.6, 0xB0, 2, 127), (1.2, 0xB0, 2, 20), (1.8, 0xB0, 7, 0)], 2.4)
     loud = [np.std(x[0, int(t * RATE):int((t + 0.2) * RATE)]) for t in (0.35, 0.95, 1.55, 2.15)]
