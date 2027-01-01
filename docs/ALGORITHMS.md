@@ -89,11 +89,22 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
 - **Short notes** last at least the time that they need to speak, or their written length. Staccato and staccatissimo reach the level of normal notes, within
   3.2 dB, a little above since the normal notes bloom, and accents are about 3 dB louder. They take more breath from beginning to end (`weight`), not only at the start.
 - **Slurs.** When the harmonic changes, the lips buzz on the new note and the valves fade from one length to the other. When it does not, the length glides instead: two lengths
-  heard at once can cancel the harmonic that the lips hold. The breath eases at the change and comes back over 20 to 80 ms.
+  heard at once can cancel the harmonic that the lips hold. The breath eases before the change and comes back over 20 to 80 ms (`easing`, `YIELD`).
+  It used to hold until the change and then to lose up to half in 5 ms, so that each note stopped short and the slurs sounded rough. Real players let go of a note before they leave it. Measured on 665 slurs
+  of two trumpet players (T-IPT) and some 230 joined notes of chorales (ChoraleBricks), against 100 to 160 slurs of the model, p to f, medians:
+
+  | | Dip, real | Dip, model | Time from -1.5 dB to the lowest, real | The same, model |
+  |---|---|---|---|---|
+  | Trumpet | 8.5 dB (T-IPT), 9.9 | 8.0 dB (before, 7.0) | 16 ms (T-IPT), 46 | 23 ms (before, 16) |
+  | Tenor trombone | 6.7 dB, only 19 slurs | 7.4 dB (7.0) | 34 ms | 26 ms (17) |
+  | Horn | 8.6 dB | 7.7 dB (6.1) | 28 ms | 29 ms (19) |
+  | Tuba | 6.1 dB, only 10 slurs | 7.9 dB (6.2) | 45 ms | 37 ms (23) |
+  The chorales may hold notes that are tongued lightly, and T-IPT was played there with a harmon mute, with the microphone close: the model is set between the two. The breath now eases over 30 to 50 ms before the change, and what a moving valve
+  stops comes 15 to 20 ms earlier. Played live, only the 18 ms between the key and the new note are there for it.
   The buzz takes over from the swing that the lips have at that instant (`BUZZ` in `dsp/brass_kernel.py`, `Leap.lead`). It used to start anywhere in that swing, and when it was against it the lips
   stopped: the same slur left a hole of 0 to 0.1 s by chance. Each instrument has its leaps (`LEAPS` in `performance/player.py`), apart for steps, wider intervals, and those that touch the 2nd harmonic.
   They were set by a search over the slurs of each kind, for few holes, few pulses that stand out, and a dip of 3 dB at least: a slight dip between two notes is wanted, on
-  every instrument, since a stronger buzz fills it but the new note then sounds tongued. Of a third of the slurs of 1 to 12 semitones, half of them p and half between mf and f:
+  every instrument, since a stronger buzz fills it but the new note then sounds tongued. Of a third of the slurs of 1 to 12 semitones, half of them p and half between mf and f, measured before the breath eased ahead of the change:
 
   | | Middle dip | More than 6 dB down: one in ten, worst | Slurs of more than 40 ms | A pulse stands out by: one in ten, worst |
   |---|---|---|---|---|
@@ -111,7 +122,7 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
 - **Slurs of the horn and of the tuba.** The same, with their own amounts (`BENDS` in `performance/player.py`). The horn follows 47 changes of note on one harmonic that real players joined closely (ChoraleBricks dataset,
   Zenodo 20849469, where many notes are tongued: only the changes under 45 to 60 ms were kept) and the pitch of four pieces of URMP: the level dips by about 6 dB when a valve moves, where the model gave 2 to 3, and the note
   before is bent by about 20 cents upwards, less downwards. Hardly any joined notes of a real tuba were found: it is set like the horn, by assumption, with less bend and more time. Their low notes and wide intervals stop easily,
-  so that the valves then stop less of the breath, and the breath never eases more than `Leap` says.
+  so that the valves then stop less of the breath, and the breath eases by what `Leap` says, times the factor of `YIELD`, without growing from one slur to the next.
 - **Vibrato.** On the wheel, zero by default, or automatic on notes longer than half a second.
 - **Noises.** Breath (turbulence that follows the flow) and valves (a small synthetic knock, 48 dB at 1 m), both adjustable.
 - **Brightness.** A shelf of ±7 dB above 2 kHz on what is heard. The deeper settings, lip frequency and brassiness, are in the preset and ask for a new calibration.

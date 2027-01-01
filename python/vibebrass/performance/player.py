@@ -28,10 +28,14 @@ BLOOM = {"slide": (1.0, 0.18), "tuba": (0.5, 0.15)}      # factor; s that a note
 GUSTS = 0.006                           # of the breath, log10 of a factor: the small wavering of a held note
 # A note builds up from nothing, over many round trips in the tube. To help it, the lips part from closed and buzz (BUZZ_TIME). More pressure at first would
 # help too, but it makes a loud, bright burst, heard as a click: there is little of it.
-# A slur has no tongue: the player eases the breath (`slur_ease`, `Leap.ease`) within EASE_TIME and gives it back over EASE_BACK, so that the new note
-# grows into its place. Its lips buzz for a shorter time than after the tongue, and no more than the note needs to come: a slight dip between two slurred
+# A slur has no tongue: the player eases the breath (`slur_ease`, `Leap.ease`) from a little before the change (YIELD) to EASE_TIME after it and gives it back
+# over EASE_BACK, so that the note before fades and the new one grows into its place. Its lips buzz for a shorter time than after the tongue, and no more than the note needs to come: a slight dip between two slurred
 # notes is wanted. A buzz that fills it makes the new note sound tongued.
 EASE_TIME, EASE_BACK = 0.005, 0.040     # s
+# After some 660 slurs of two trumpet players (T-IPT dataset) and 230 joined notes of brass players (ChoraleBricks dataset). Real players let go of a note before they
+# leave it. Here the breath held until the change, then gave way: each note stopped short, and the slurs sounded rough.
+YIELD = {"valved": (0.040, 1.4), "slide": (0.030, 0.85), "horn": (0.035, 1.3), "tuba": (0.050, 1.0)}      # s before the change; factor on the ease
+MOST_EASE = 0.85                        # share of the breath
 SLUR_BUZZ_RISE, SLUR_BUZZ_TIME = 0.010, 0.04    # s
 PERIODS = 6                             # of a low note on a slide instrument: the least time of that buzz
 # The lips also buzz by themselves at the pitch of the note, as a player does without the instrument: their opening at rest moves by this share,
@@ -144,13 +148,14 @@ class Bends:
     leap: float                         # and when they change
     into: float                         # s, before the middle of that
     out: float                          # and after
+    early: float                        # s by which the sound gives way before the middle of the change of tube
     careful: bool = True                # its notes stop easily: less of that in the lowest octave and for wide intervals, down to a fifth, and never more ease than usual
 
 
 # The horn after about 100 changes of note of real players (ChoraleBricks dataset) and the pitch of four pieces of URMP. For the tuba too few slurs of real players
 # were found: it is set like the horn, with less bend, and more time since its notes are low.
-BENDS = {"valved": Bends(0.20, 0.30, 100.0, 12.0, 3.0, 0.60, 0.12, 0.009, 0.012, False), "horn": Bends(0.25, 0.12, 45.0, 10.0, 2.0, 0.50, 0.12, 0.011, 0.015),
-         "tuba": Bends(0.20, 0.20, 40.0, 8.0, 1.0, 0.65, 0.04, 0.020, 0.028)}
+BENDS = {"valved": Bends(0.20, 0.30, 100.0, 12.0, 3.0, 0.60, 0.12, 0.009, 0.012, 0.015, False), "horn": Bends(0.25, 0.12, 45.0, 10.0, 2.0, 0.50, 0.12, 0.011, 0.015, 0.015),
+         "tuba": Bends(0.20, 0.20, 40.0, 8.0, 1.0, 0.65, 0.04, 0.020, 0.028, 0.020)}
 MUTED_TOUCH, MOST_TOUCH, MOST_EASED = 0.8, 0.75, 1.3        # factor with a mute, which makes the low notes weaker; at most, so that they do not stop
 STEADY_BEND = 0.6                       # factor on the bend upwards when the lips keep their harmonic
 BEND_SPREAD, TOUCH_SPREAD, PACE_SPREAD, CAREFUL_SPREAD, EASE_SPREAD = 0.45, 0.16, 0.25, 0.08, 0.35       # from one slur to the next
@@ -298,6 +303,12 @@ def light_tongue(t, share=TOUCH_SHARE, in_=TOUCH_IN, out=TOUCH_OUT):
     """What it lets through of the breath, t s after the middle of a slide, or what a valve does."""
     t = t + TOUCH_AHEAD
     return 1 - share * np.exp(-(t / np.where(t < 0, in_, out)) ** 2)
+
+
+def easing(since, ease, back, ahead=0.0):
+    """What the player lets through of the breath, `since` s after the change of a slur. ease: the share that gives way, from `ahead` s before; back: s, for it to
+    come back."""
+    return 1 - ease * _smooth((since + ahead) / (EASE_TIME + ahead)) * np.exp(-np.maximum(since - EASE_TIME, 0) / back)
 
 
 def _chance(rng):
@@ -585,7 +596,7 @@ class Player:
             leap = HORN_LEAPS["opened" if not i.stopped(drop) else "stopped up" if rises else "stopped down"]
         travel = abs(i.slide(row) - i.slide(before[0])) if i.kind == "slide" else 0.0
         return same, leap, gliding, eased, travel, leap.tube if eased else style.glide if i.kind != "slide" else \
-            (SLIDE_OUT + SLIDE_IN) * slide_scale(travel) if self._shifted(row, before[0]) else THUMB_TIME + THUMB_PACE * travel
+            (SLIDE_OUT + SLIDE_IN) * slide_scale(travel) if travel and self._shifted(row, before[0]) else THUMB_TIME + THUMB_PACE * travel
 
     def _shifted(self, row, before):
         """Whether the slide alone moves, on the same harmonic."""
@@ -613,6 +624,11 @@ class Player:
         """Factor on the bloom of a note."""
         share, slowest = BLOOM.get(self.instrument.kind, (1.0, 0.25))
         return share * (STOPPED_BLOOM if stopped else 1.0) * float(np.clip((slowest - self.calibration.rise[row, 2]) / (slowest - HELPED), 0, 1))
+
+    def _ease(self, leap, same, eased, shifted):
+        """(share of the breath that gives way under a slur, s for it to come back). shifted: the slide alone moves, and a light tongue does it."""
+        ease, back = (0.0 if shifted else self.style.slur_ease, EASE_BACK) if same and not eased else (leap.ease, leap.back)
+        return min(ease * YIELD[self.instrument.kind][1], MOST_EASE), back
 
     def _whole(self, row):
         """Samples of the round trip of a way, which its harmonic divides."""
@@ -694,7 +710,7 @@ class Player:
                 c[kernel.LIP_FREQUENCY, early] *= 2 ** (x / 1200)
                 flat = bent.flat * np.exp(-(t[here] - s.start) / FLAT_TIME)
                 delay, own = delay + self._whole(ways[k]) * (2 ** (flat / 1200) - 1), own * 2 ** (-flat / 1200)
-                arm[early] *= light_tongue(t[early] - s.start - 0.5 * (glide if same else leap.tube), bent.touch, BENDS[i.kind].into, BENDS[i.kind].out)
+                arm[early] *= light_tongue(t[early] - s.start - 0.5 * (glide if same else leap.tube) + BENDS[i.kind].early, bent.touch, BENDS[i.kind].into, BENDS[i.kind].out)
             if slid[k] and not eased:
                 glide = s.start - t[first]
                 gone = (t[here] - t[first]) / glide
@@ -804,8 +820,11 @@ class Player:
             else:
                 c[kernel.LIP_OPENING, on] *= 1 + buzz * np.exp(-since / lasts) * np.sin(2 * np.pi * f * since)
             if s.slurred:
-                ease, back = (0.0 if shifted else style.slur_ease, EASE_BACK) if same and not eased else (leap.ease, leap.back)
-                gate[on] = 1 - ease * np.minimum(since / EASE_TIME, 1) * np.exp(-np.maximum(since - EASE_TIME, 0) / back)
+                ease, back = self._ease(leap, same, eased, shifted)
+                ahead = min(YIELD[i.kind][0], 0.4 * (s.start - line[k - 1].start))
+                yielding = np.arange(int((s.start - ahead) * RATE), on[0] if len(on) else 0)
+                gate[yielding] *= easing(t[yielding] - s.start, ease, back, ahead)
+                gate[on] = easing(since, ease, back, ahead)
             else:
                 gate[on] = _smooth(since / a.attack) * (1 + weight * (1 - 0.1 * s.note.layer) + urge * a.push * (1 - 0.15 * s.note.layer) * np.exp(-since / PUSH_TIME)
                                                         - a.bloom * self._bloom(ways[k], s.note.stopped) * min((s.stop - s.start) / BLOOMING, 1) * np.exp(-since / BLOOM_TIME))
