@@ -68,10 +68,26 @@ By default the pitch is that of the instrument: whole harmonics (the 5th is 14 c
 - **Attacks.** By itself a low note takes up to 0.3 s to build up, since it grows from almost nothing. The lips therefore start by buzzing at the pitch of the note,
   as a player does without the instrument: their opening at rest swings for a few periods, until the tube answers. They also part from closed.
   There is very little extra breath at the start (`push`), and the lips lose as much energy as later: more help of that kind makes a loud and bright burst, heard as a click. Time to
-  80 % of the level, mf: 66 ms at most (E3), 36 ms on C4, 21 ms on B flat 4, 12 ms on C6. On every instrument, the highest pulse of the start is less than 4.7 dB above the held note,
+  80 % of the level, mf, trumpet: 80 ms at most (E3), and under 60 ms from B flat 4 up. On every instrument, the highest pulse of the start is less than 4.7 dB above the held note,
   and less than 3.3 dB in nine notes out of ten. A legato phrase starts more softly and a little later.
+- **Bloom.** Real tongued notes start soon but reach their level late, and their treble last; the model was there at once, like a staccato. So 40 % of the breath is missing when
+  a note starts, and comes within 50 ms (`Articulation.bloom`, `BLOOM_TIME`): less for notes that rise slowly by themselves, for an accent, for a horn stopped by hand,
+  for notes under 0.2 s,
+  and for a high velocity when played live; on the tuba only the high notes have some; none for staccato and staccatissimo, which did not change. Time from 20 dB below the level of the note to 3 dB and to 1 dB below it, mf, middle case, in ms:
+
+  | | TinySOL (Zenodo 3685367) | before | now |
+  |---|---|---|---|
+  | Trumpet | 103, 178 | 18, 23 | 33, 70 |
+  | Horn | 35, 129 | 33, 48 | 49, 74 |
+  | Tenor trombone | 53, 93 | 33, 45 | 45, 77 |
+  | Tuba | 45, 80 | 66, 76 | 69, 83 |
+
+  In some 1600 tongued notes of chorales (ChoraleBricks, Zenodo 20849469), from 10 dB to 1 dB below the level: trumpet 62 ms, horn 53, trombone 88, tuba 44; the model had 18, 31, 29 and 61,
+  and has 57, 54, 51 and 70.
+  Players differ much: 33 short notes of one trumpeter with the microphone at 1 cm (T-IPT, Zenodo 23370722) take 22 ms to 1 dB, as the model did. The bloom is set between these. The room of the
+  recordings explains little of it: a room added to the model moved these times by 15 ms or so. The low notes of the tuba are still slower than real ones, for another reason: they build up slowly.
 - **Short notes** last at least the time that they need to speak, or their written length. Staccato and staccatissimo reach the level of normal notes, within
-  2.5 dB, and accents are about 2.5 dB louder. They take more breath from beginning to end (`weight`), not only at the start.
+  3.2 dB, a little above since the normal notes bloom, and accents are about 3 dB louder. They take more breath from beginning to end (`weight`), not only at the start.
 - **Slurs.** When the harmonic changes, the lips buzz on the new note and the valves fade from one length to the other. When it does not, the length glides instead: two lengths
   heard at once can cancel the harmonic that the lips hold. The breath eases at the change and comes back over 20 to 80 ms.
   The buzz takes over from the swing that the lips have at that instant (`BUZZ` in `dsp/brass_kernel.py`, `Leap.lead`). It used to start anywhere in that swing, and when it was against it the lips

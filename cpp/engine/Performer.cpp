@@ -11,6 +11,7 @@ constexpr double kAttack = 0.5, kTongue = 0.015, kTongueBend = 0.040, kClosing =
 constexpr double kDeepest = 40.0, kAutomatic = 12.0;               // cents
 constexpr double kShelfDb = 7.0, kShelfHz = 2000.0;
 constexpr double kPushTime = 0.05, kEaseTime = 0.005, kEaseBack = 0.040, kBuzzTime = 0.05, kSlurBuzzTime = 0.04, kPeriods = 6;
+constexpr double kBloomTime = 0.05, kSlowest = 0.25, kSlowestSlide = 0.18, kSlowestTuba = 0.15, kTubaBloom = 0.5, kStoppedBloom = 0.5;
 constexpr double kHelped = 0.1, kFast = 2.0, kGusts = 0.006;
 constexpr double kVibratoHz = 5.2;
 constexpr double kFlutterHz = 25.0, kFlutterDepth = 0.85, kFlutterPush = 0.35, kFlutterTime = 0.08;
@@ -40,11 +41,11 @@ constexpr double kReference = 2e-5;                    // Pa
 constexpr int kStep = 3, kFar = 9;                     // semitones
 
 struct Way {
-  double attack, push, buzz, release, layers, weight;
+  double attack, push, buzz, bloom, release, layers, weight;
 };
-constexpr Way kNormal = {0.005, 0.1, 1.6, 0.035, 0.0, 0.0};
-constexpr Way kWays[kArticulations] = {kNormal, {0.010, 0.0, 1.2, 0.035, 0.0, 0.0}, {0.005, 0.15, 1.8, 0.035, 0.3, 0.12},
-                                       {0.005, 0.1, 2.0, 0.020, 0.0, 0.12}, {0.005, 0.1, 2.4, 0.014, 0.0, 0.14}, kNormal, kNormal, kNormal, kNormal, kNormal};
+constexpr Way kNormal = {0.015, 0.0, 1.6, 0.4, 0.035, 0.0, 0.0};
+constexpr Way kWays[kArticulations] = {kNormal, {0.018, 0.0, 1.2, 0.4, 0.035, 0.0, 0.0}, {0.008, 0.0, 1.8, 0.2, 0.035, 0.3, 0.12},
+                                       {0.005, 0.1, 2.0, 0.0, 0.020, 0.0, 0.12}, {0.005, 0.1, 2.4, 0.0, 0.014, 0.0, 0.14}, kNormal, kNormal, kNormal, kNormal, kNormal};
 const Way& wayOf(Articulation x) { return kWays[static_cast<int>(x)]; }
 /// s, of the notes whose length is fixed; 0 for the others.
 double fixedLength(Articulation x) { return x == Articulation::Staccato ? 0.13 : x == Articulation::Staccatissimo ? 0.07 : 0.0; }
@@ -371,12 +372,14 @@ void Performer::begin() {
   } else s.buzz = help * a.buzz * strength_, s.buzzTime = kBuzzTime, s.ease = 0.0, s.easeBack = kEaseBack;
   s.frequency = i.frequency(w.row, equal_), s.buzzRise = x.leap.rise, s.buzzLead = x.leap.lead;
   s.push = closed ? 0.0 : help * a.push * strength_, s.weight = closed ? 0.0 : a.weight;
+  const double slowest = slides ? kSlowestSlide : i.kind == Kind::Tuba ? kSlowestTuba : kSlowest;
+  s.bloom = a.bloom * (i.kind == Kind::Tuba ? kTubaBloom : closed ? kStoppedBloom : 1.0) * within((slowest - i.rise(w.row)) / (slowest - kHelped), 0.0, 1.0) * (2 - strength_);
   double longer = 1.0;
   if (variation_ > 0.0) {                              // no player does the same thing twice
     const auto about = [&](double spread) { return variation_ * spread * within(dice_.bell(), -2, 2); };
     s.louder = about(kLoudSpread), s.sharp = about(kPitchSpread), s.attack = std::exp(about(kTongueSpread)), longer = std::exp(about(kLengthSpread));
     const double urge = std::exp(about(kUrgeSpread));
-    s.buzz *= urge, s.push *= urge;
+    s.buzz *= urge, s.push *= urge, s.bloom /= urge;
   }
   double (&c)[kRows][kLargest + 1] = c_.x;
   s.before[0] = ungated_, s.before[1] = c[kLipFrequency][0], s.before[2] = c[kLipOpening][0], s.before[3] = c[kLipMass][0];
@@ -670,7 +673,8 @@ void Performer::controls(int n) {
       buzz = 0.0;
       gate = 1 - s.ease * std::min(since / kEaseTime, 1.0) * std::exp(-std::max(since - kEaseTime, 0.0) / s.easeBack);
       if (s.out > 0.0) gate *= lightTongue(since - s.out + kTouchAhead);
-    } else c[kBuzz][j + 1] = 0.0, gate = smooth(since / (a.attack * s.attack)) * (1 + s.weight * (1 - 0.1 * s.note.layer) + s.push * (1 - 0.15 * s.note.layer) * std::exp(-since / kPushTime));
+    } else c[kBuzz][j + 1] = 0.0, gate = smooth(since / (a.attack * s.attack)) * (1 + s.weight * (1 - 0.1 * s.note.layer) + s.push * (1 - 0.15 * s.note.layer) * std::exp(-since / kPushTime) -
+                                                                                              s.bloom * std::exp(-since / kBloomTime));
     if (touches_) gate *= lightTongue(static_cast<double>(t - touchAt_) / kHopRate, touch_, bendsOf(i.kind).into, bendsOf(i.kind).out);
     if (s.stopping) gate *= 1 - smooth(static_cast<double>(t - s.stop) / kHopRate / s.release);
     if (s.note.articulation == Articulation::Flutter) {

@@ -48,7 +48,7 @@ The line at the bottom shows the load and the notes that an instrument does not 
 
 ### Round robin
 
-There are no recordings to alternate: each note is made again, a little differently. At 100 %: about 2.5 cents of tuning, a seventh of a dynamic (from mf to f being one), and some 15 to 25 % of the tongue and of the first push of air; staccatos vary by 8 % in length.
+There are no recordings to alternate: each note is made again, a little differently. At 100 %: about 2.5 cents of tuning, a seventh of a dynamic (from mf to f being one), and some 15 to 25 % of the tongue and of the breath at the start; staccatos vary by 8 % in length.
 At 50 %, the default, half of it. At 0 the same key always makes the same gesture. It adds to *Humanise*, which moves the musicians against each other.
 
 Not in the plug-in: scores, several outputs, MPE, aftertouch, spot microphones.

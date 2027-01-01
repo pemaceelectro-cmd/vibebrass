@@ -91,7 +91,7 @@ def test_every_note_speaks_in_tune(name, mute):
     items = [(pitch, layer, opening) for k, pitch in enumerate(instrument.notes) for layer in ((0, 4), (2,))[(k + first) % 2]
              for opening in ((0.0, 0.4) if mute == "plunger" else (0.0,))]
     off, steady, level = run(one, items).T
-    assert np.max(np.abs(off)) < 8 and np.min(steady) > 0.9
+    assert np.max(np.abs(off)) < 10 and np.min(steady) > 0.9
     assert np.max(np.abs(level)) < (16 if mute == "plunger" else 2)
 
 

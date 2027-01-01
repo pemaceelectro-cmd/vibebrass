@@ -175,8 +175,8 @@ def test_flutter_starts_without_a_click():
     for name in NAMES:
         player = Player(*FILES[name][1:], style)
         for pitch in some_notes(name, 7, 5):
-            plain, x = (player.render([Note(0, 0.6, pitch, 3, flutter=k)])[0][:int(0.15 * FS)] for k in (0.0, 1.0))
-            assert 20 * np.log10(np.abs(x).max() / np.abs(plain).max()) < 4
+            plain, x = (np.abs(player.render([Note(0, 0.6, pitch, 3, flutter=k)])[0]) for k in (0.0, 1.0))
+            assert 20 * np.log10(x[:int(0.15 * FS)].max() / plain[int(0.3 * FS):int(0.5 * FS)].max()) < 3
 
 
 @pytest.mark.parametrize("name, mute", [(name, mute) for name in NAMES for mute in FILES[name][1].mutes])
