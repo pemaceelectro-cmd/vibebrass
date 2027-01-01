@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "horn_double_4",
+  "name": "Horn 4",
+  "description": "Double horn in F and B flat: three valves and a thumb valve between the two sides, right hand in the bell. Notes as they sound. With the hand further in the bell than on the first.",
+  "provenance": "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model",
+  "parameters": {
+    "kind": "horn",
+    "playing": {
+      "levels_db": [
+        80.0,
+        86.0,
+        92.0,
+        98.5,
+        106.0
+      ],
+      "harmonic_cents": [
+        2.0,
+        4.0,
+        4.0,
+        1.0,
+        -12.0,
+        0.0,
+        -10.0,
+        -7.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "open_note": 34,
+      "lowest": 35,
+      "highest": 77,
+      "a4_hz": 440.0,
+      "slide_use": 0.5,
+      "level_slope_db": 2.0
+    },
+    "bore": {
+      "cup_volume_m3": 2.882e-06,
+      "throat_radius_m": 0.002185,
+      "throat_length_m": 0.008,
+      "backbore_length_m": 0.0691,
+      "entry_radius_m": 0.0043,
+      "leadpipe_length_m": 0.5344,
+      "tube_radius_m": 0.006,
+      "tube_length_m": 0.7565,
+      "bell_length_m": 1.5106,
+      "bell_radius_m": 0.155,
+      "bell_flare": 0.8061
+    },
+    "lips": {
+      "ratio_soft": 0.8,
+      "ratio_loud": 0.725,
+      "mass_kg_per_m2": 5.9,
+      "tension": 0.25,
+      "quality": 16.0,
+      "width_m": 0.014,
+      "mass_slope": 1.35,
+      "roundness_m": 0.00017
+    },
+    "sound": {
+      "brassiness": 1.0,
+      "breath_noise": 0.02,
+      "valve_noise_db": 48.0
+    },
+    "horn": {
+      "long_note": 29.0,
+      "long_tube_m": 1.0715,
+      "short_low": 42,
+      "short_high": 46,
+      "short_above": 61,
+      "stopped_lowest": 53,
+      "stopped_highest": 72,
+      "stopped_db": -10.0
+    },
+    "hand": {
+      "hand_distance_m": 0.12,
+      "hand_length_m": 0.12,
+      "hand_open_radius_m": 0.0301,
+      "hand_stopped_radius_m": 0.007
+    },
+    "mutes": {
+      "straight": {
+        "level_db": -9.5,
+        "level_slope_db": 0.5,
+        "length_m": 0.24,
+        "inner_radius_m": 0.018,
+        "outer_radius_m": 0.09,
+        "gap_m": 0.0035
+      }
+    }
+  }
+}

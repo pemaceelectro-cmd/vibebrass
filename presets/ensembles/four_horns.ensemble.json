@@ -3,7 +3,7 @@
   "type": "ensemble",
   "id": "four_horns",
   "name": "Four horns",
-  "description": "In a square.",
+  "description": "In a square. Four different horns.",
   "provenance": "Own arrangement of the instruments of VibeBrass",
   "references": {
     "microphones": "chamber_ortf"
@@ -28,7 +28,7 @@
       },
       {
         "name": "Horn 2",
-        "instrument": "horn_double",
+        "instrument": "horn_double_2",
         "channel": 2,
         "level_db": 0.0,
         "style": {
@@ -44,7 +44,7 @@
       },
       {
         "name": "Horn 3",
-        "instrument": "horn_double",
+        "instrument": "horn_double_3",
         "channel": 3,
         "level_db": 0.0,
         "style": {
@@ -60,7 +60,7 @@
       },
       {
         "name": "Horn 4",
-        "instrument": "horn_double",
+        "instrument": "horn_double_4",
         "channel": 4,
         "level_db": 0.0,
         "style": {

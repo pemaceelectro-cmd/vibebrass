@@ -76,6 +76,9 @@ HAND = (
     _mm(("hand", "hand_open_radius_m"), "Opening beside the hand, radius", 0.01, 0.1, "Of a circle of the same area."),
     _mm(("hand", "hand_stopped_radius_m"), "Leak of the stopped bell, radius", 5e-4, 0.01, "Larger: louder and duller."),
 )
+# Only in the presets of the second, third... instrument of a kind.
+HARMONICS = ("Harmonics", tuple(Field(("playing", "harmonic_cents", k), f"Harmonic {k + 2}", "cents", -50.0, 50.0,
+                                      help="Out of tune by so much on this instrument, besides what whole harmonics are.") for k in range(11)))
 KINDS = {"valved": (Instrument, FIELDS), "slide": (SlideInstrument, (*FIELDS, ("Slide", SLIDE))),
          "horn": (HornInstrument, (*FIELDS, ("Horn", HORN), ("Hand", HAND))),
          "tuba": (TubaInstrument, FIELDS)}
@@ -104,7 +107,15 @@ MUTES = {
     "plunger": (Plunger, _mute("plunger", *RIM, ("closed_gap_m", "gap when closed", 5e-4, 0.05), ("open_gap_m", "gap when open", 0.02, 0.5),
                                ("absorption", "absorption", 0.0, 1.0)))}
 assert tuple(MUTES) == MUTE_NAMES
+# Instruments of VibeBrass that differ a little, for the players of an ensemble.
+FAMILIES = (("trumpet_bb", "trumpet_bb_2", "trumpet_bb_3"), ("trombone_tenor", "trombone_tenor_2"), ("horn_double", "horn_double_2", "horn_double_3", "horn_double_4"))
 UNITS = ("_kg_per_m2", "_m3", "_m", "_hz")
+
+
+def another(id_, taken):
+    """The instrument for one more player of `id_`: one of its family that few play. taken: ids of those that are played."""
+    family = next((f for f in FAMILIES if id_ in f), (id_,))
+    return min(family, key=list(taken).count)
 
 
 def _plain(name):
@@ -119,10 +130,14 @@ def _mutes(p):
     return [(name, *MUTES[name]) for name in MUTES if name in mutes]
 
 
+def _own_harmonics(p):
+    return (HARMONICS,) if get(p, ("playing", "harmonic_cents")) is not None else ()
+
+
 def fields(doc):
     """[(title, fields)] of the form."""
     p = doc["parameters"]
-    return (*KINDS[p["kind"]][1], *((f"{name.capitalize()} mute", group) for name, _, group in _mutes(p)))
+    return (*KINDS[p["kind"]][1], *_own_harmonics(p), *((f"{name.capitalize()} mute", group) for name, _, group in _mutes(p)))
 
 
 def build(doc):
@@ -132,7 +147,7 @@ def build(doc):
         raise PresetError(f"instruments of kind {p.get('kind')!r} are not supported by this version")
     make, groups = KINDS[p["kind"]]
     mutes = _mutes(p)
-    for _, group in (*groups, *(m[1:] for m in mutes)):
+    for _, group in (*groups, *_own_harmonics(p), *(m[1:] for m in mutes)):
         check_fields(group, p)
     play, sound = p["playing"], p["sound"]
     if play["lowest"] > play["highest"]:
@@ -153,7 +168,8 @@ def build(doc):
     more = {name: value for _, group in groups[len(FIELDS):] for name, value in values(group).items()}
     made = make(doc["id"], doc["name"], part(Bore, BORE), part(Lips, LIPS), play["open_note"], play["lowest"], play["highest"],
                       play["a4_hz"], play["slide_use"], sound["brassiness"], tuple(play["levels_db"]), play["level_slope_db"],
-                      sound["breath_noise"], sound["valve_noise_db"], mutes={name: part(kind, group) for name, kind, group in mutes}, **more)
+                      sound["breath_noise"], sound["valve_noise_db"], mutes={name: part(kind, group) for name, kind, group in mutes},
+                harmonic_cents=tuple(map(float, play.get("harmonic_cents", ()))), **more)
     try:
         made.ways
     except ValueError as error:
@@ -164,6 +180,8 @@ def build(doc):
 def document(instrument, provenance, description=""):
     """The preset of an instrument."""
     p = {"kind": instrument.kind, "playing": {"levels_db": list(instrument.levels_db)}}
+    if instrument.harmonic_cents:
+        p["playing"]["harmonic_cents"] = list(instrument.harmonic_cents)
     sources = {"bore": instrument.bore, "lips": instrument.lips}
     for _, group in KINDS[instrument.kind][1]:
         for f in group:

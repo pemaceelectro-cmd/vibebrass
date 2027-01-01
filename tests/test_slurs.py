@@ -14,7 +14,8 @@ from vibebrass.live.player import LEAN_TIME, LivePlayer
 from vibebrass.performance.player import RATE, Note, Player, Style
 from vibebrass.plugin import container, instrument_file
 
-FILES = {name: instrument_file.read(container.FOLDER / f"{name}.vbinst")[1:] for name in ("trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double", "tuba_bb")}
+FILES = {name: instrument_file.read(container.FOLDER / f"{name}.vbinst")[1:] for name in (
+    "trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double", "tuba_bb", "trumpet_bb_2", "trumpet_bb_3", "trombone_tenor_2", "horn_double_2", "horn_double_3", "horn_double_4")}
 CALM = Style(life=0, breath_noise=0, valve_noise_db=-200)
 
 

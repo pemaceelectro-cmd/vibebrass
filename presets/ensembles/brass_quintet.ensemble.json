@@ -28,7 +28,7 @@
       },
       {
         "name": "Trumpet 2",
-        "instrument": "trumpet_bb",
+        "instrument": "trumpet_bb_2",
         "channel": 2,
         "level_db": 0.0,
         "style": {

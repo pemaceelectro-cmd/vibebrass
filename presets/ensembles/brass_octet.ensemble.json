@@ -28,7 +28,7 @@
       },
       {
         "name": "Trumpet 2",
-        "instrument": "trumpet_bb",
+        "instrument": "trumpet_bb_2",
         "channel": 2,
         "level_db": 0.0,
         "style": {
@@ -44,7 +44,7 @@
       },
       {
         "name": "Trumpet 3",
-        "instrument": "trumpet_bb",
+        "instrument": "trumpet_bb_3",
         "channel": 3,
         "level_db": 0.0,
         "style": {
@@ -124,7 +124,7 @@
       },
       {
         "name": "Horn 2",
-        "instrument": "horn_double",
+        "instrument": "horn_double_2",
         "channel": 5,
         "level_db": 0.0,
         "style": {

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "type": "instrument",
   "id": "horn_double",
-  "name": "Double horn in F and B flat",
-  "description": "Three valves and a thumb valve between the F and B flat sides, right hand in the bell. Notes as they sound.",
+  "name": "Horn 1",
+  "description": "Double horn in F and B flat: three valves and a thumb valve between the two sides, right hand in the bell. Notes as they sound.",
   "provenance": "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model",
   "parameters": {
     "kind": "horn",

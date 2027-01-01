@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "type": "instrument",
+  "id": "trombone_tenor_2",
+  "name": "Tenor trombone 2",
+  "description": "Slide, and a thumb valve that lowers by a fourth. Darker than the first.",
+  "provenance": "Bore of usual sizes, fitted to a harmonic series; lips and levels set by measurement on this model",
+  "parameters": {
+    "kind": "slide",
+    "playing": {
+      "levels_db": [
+        82.0,
+        88.0,
+        94.0,
+        100.0,
+        106.0
+      ],
+      "harmonic_cents": [
+        -1.0,
+        -1.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        4.0,
+        3.0,
+        5.0,
+        0.0,
+        0.0
+      ],
+      "open_note": 34,
+      "lowest": 36,
+      "highest": 74,
+      "a4_hz": 440.0,
+      "slide_use": 0.8,
+      "level_slope_db": 2.0
+    },
+    "bore": {
+      "cup_volume_m3": 7.529e-06,
+      "throat_radius_m": 0.0034,
+      "throat_length_m": 0.01,
+      "backbore_length_m": 0.1,
+      "entry_radius_m": 0.00547,
+      "leadpipe_length_m": 0.182,
+      "tube_radius_m": 0.00695,
+      "tube_length_m": 1.5826,
+      "bell_length_m": 1.0177,
+      "bell_radius_m": 0.1102,
+      "bell_flare": 0.7401
+    },
+    "lips": {
+      "ratio_soft": 0.81,
+      "ratio_loud": 0.74,
+      "mass_kg_per_m2": 4.0,
+      "tension": 0.25,
+      "quality": 12.0,
+      "width_m": 0.018,
+      "mass_slope": 1.0,
+      "roundness_m": 0.000375
+    },
+    "sound": {
+      "brassiness": 0.9,
+      "breath_noise": 0.02,
+      "valve_noise_db": 48.0
+    },
+    "slide": {
+      "slide_length_m": 1.36,
+      "first_valve": 5.0,
+      "second_valve": 0.0,
+      "slide_noise_db": 34.0
+    },
+    "mutes": {
+      "straight": {
+        "level_db": -10.0,
+        "level_slope_db": 0.5,
+        "length_m": 0.21073170731707316,
+        "inner_radius_m": 0.016682926829268294,
+        "outer_radius_m": 0.0878048780487805,
+        "gap_m": 0.0034
+      },
+      "cup": {
+        "level_db": -9.0,
+        "level_slope_db": 1.5,
+        "length_m": 0.21073170731707316,
+        "inner_radius_m": 0.018439024390243905,
+        "outer_radius_m": 0.07902439024390244,
+        "gap_m": 0.0028,
+        "cup_radius_m": 0.0878048780487805,
+        "cup_volume_m3": 0.000649871011738077,
+        "rim_m": 0.0175609756097561,
+        "cup_gap_m": 0.00878048780487805
+      },
+      "harmon": {
+        "level_db": -25.0,
+        "level_slope_db": -4.0,
+        "length_m": 0.22829268292682928,
+        "depth_m": 0.13697560975609757,
+        "inner_radius_m": 0.01966829268292683,
+        "chamber_radius_m": 0.07375609756097562,
+        "hole_radius_m": 0.0102,
+        "hole_length_m": 0.08429268292682927
+      },
+      "plunger": {
+        "level_db": 0.0,
+        "level_slope_db": 0.0,
+        "cup_radius_m": 0.11590243902439025,
+        "cup_volume_m3": 0.000649871011738077,
+        "rim_m": 0.0175609756097561,
+        "closed_gap_m": 0.007024390243902439,
+        "open_gap_m": 0.15804878048780488,
+        "absorption": 0.3
+      }
+    }
+  }
+}

@@ -10,7 +10,7 @@ from ..acoustics.microphone import members
 from ..audition import EnsembleRequest
 from ..performance.ensemble import CHANNELS, LARGEST
 from ..performance.stage import BELLS
-from ..presets import ensembles
+from ..presets import ensembles, instruments
 from ..presets.fields import Field, PresetError, get, put
 from .editor import Editor
 from .plan import COLOURS, Mark, Plan, yaw_of
@@ -52,7 +52,7 @@ class EnsembleEditor(Editor):
         buttons.pack(fill="x", pady=px(3))
         self.buttons = {}
         for text, command, help in (
-                ("Add", self._add, f"One more musician, up to {LARGEST}: a copy of the one that is selected, on the next free channel."),
+                ("Add", self._add, f"One more musician, up to {LARGEST}: a copy of the one that is selected, on the next free channel, with another trumpet, horn or tenor trombone if there is one."),
                 ("Remove", self._remove, "Removes the musician that is selected."),
                 ("▲", lambda: self._shift(-1), "One seat earlier. The seats go from the left of the first row, as the hall sees them."),
                 ("▼", lambda: self._shift(1), "One seat later."),
@@ -175,6 +175,7 @@ class EnsembleEditor(Editor):
             base = new["name"].rstrip("0123456789 ")
             new["name"] = next(f"{base} {k}" for k in range(2, 1000) if f"{base} {k}" not in names)
             new["channel"] = next(c for c in range(1, CHANNELS + 1) if c not in taken)
+            new["instrument"] = instruments.another(new["instrument"], [r["instrument"] for r in rows])
             rows.insert(self.at + 1, new)
         if self.edit("Add a musician", apply):
             self.at += 1

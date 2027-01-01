@@ -57,8 +57,9 @@ def main():
         if not args.output:
             print(" - ".join(x for x in (score.title, score.composer) if x) or "Untitled")
             print(f"{len(score.bars)} bars, {len(score.order())} with the repeats; {tempo_of(score)}")
+            ids = render.cast(found, lines)
             for d in found:
-                print(f"{'*' if d.number in lines else ' '}{d.number:3d}  {d.name:36.36s} {d.notes:5d} notes, {note_name(d.lowest)} to {note_name(d.highest)}   {render.suggest(d)[0]}")
+                print(f"{'*' if d.number in lines else ' '}{d.number:3d}  {d.name:36.36s} {d.notes:5d} notes, {note_name(d.lowest)} to {note_name(d.highest)}   {ids[d.number]}")
             return
         first, _, last = (args.bars or "").partition("-")
         reading = Reading(first or None, last or first or None, args.transpose, args.speed / 100, args.expression / 100)
@@ -68,7 +69,7 @@ def main():
                 doc["parameters"]["room"] = ensembles.room_values(args.room)
         else:
             chosen = [found[n - 1] for n in lines]
-            ids = args.instruments or [render.suggest(d)[0] for d in chosen]
+            ids = args.instruments or list(map(render.cast(found, lines).get, lines))
             ids = ids * len(chosen) if len(ids) == 1 else ids
             if len(ids) != len(chosen):
                 sys.exit(f"--instruments: one, or one for each of the {len(chosen)} lines")

@@ -145,7 +145,7 @@ class ScoreTab(ttk.Frame):
             return
         self.stop()
         self.score, self.path, self.desks = score, str(path), found
-        self.plays, self.instruments = set(render.proposed(found)), {d.number: render.suggest(d)[0] for d in found}
+        self.plays, self.instruments = set(render.proposed(found)), render.cast(found)
         self.title.configure(text=" - ".join(x for x in (score.title or Path(path).stem, score.composer) if x))
         self.tree.delete(*self.tree.get_children())
         for d in found:

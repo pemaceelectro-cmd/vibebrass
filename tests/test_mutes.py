@@ -16,11 +16,12 @@ from vibebrass.presets.fields import PresetError
 from vibebrass.presets.library import Library
 
 NAMES = ("trumpet_bb", "trombone_tenor", "trombone_bass", "horn_double", "tuba_bb")
-FILES = {name: instrument_file.read(container.FOLDER / f"{name}.vbinst") for name in NAMES}
+OTHERS = ("trumpet_bb_2", "trumpet_bb_3", "trombone_tenor_2", "horn_double_2", "horn_double_3", "horn_double_4")
+FILES = {name: instrument_file.read(container.FOLDER / f"{name}.vbinst") for name in (*NAMES, *OTHERS)}
 TRUMPET, TENOR = FILES["trumpet_bb"][1], FILES["trombone_tenor"][1]
 CALM = Style(life=0, breath_noise=0, valve_noise_db=-200)
 PLAYERS = {name: Player(*file[1:], CALM) for name, file in FILES.items()}
-ALL = [(name, mute) for name in NAMES for mute in FILES[name][1].mutes]
+ALL = [(name, mute) for name in FILES for mute in FILES[name][1].mutes]
 
 
 def run(function, items):
@@ -87,7 +88,7 @@ def test_every_note_speaks_in_tune(name, mute):
         f = instrument.frequency(note.pitch)
         found, steady = measure.pitch(held, FS, f)
         return measure.cents(max(found, 1.0), f), steady, measure.level_db(held) - instrument.level_db(note.pitch, note.layer, player._row(note))
-    first = NAMES.index(name) % 2
+    first = list(FILES).index(name) % 2
     items = [(pitch, layer, opening) for k, pitch in enumerate(instrument.notes) for layer in ((0, 4), (2,))[(k + first) % 2]
              for opening in ((0.0, 0.4) if mute == "plunger" else (0.0,))]
     off, steady, level = run(one, items).T
