@@ -3,7 +3,7 @@
 Usage: python python/tools/play_musicxml.py SCORE.mxl                      (lists the lines, one per player)
        python python/tools/play_musicxml.py SCORE.mxl OUTPUT.wav [--tracks] [--lines 1 2 5] [--instruments trumpet_bb horn_double ...]
            [--room chamber_hall] [--layout arc] [--human 1] [--ensemble brass_quintet] [--bars 1-8] [--transpose SEMITONES] [--speed 100] [--expression 100] [--vibrato]
-Without --lines, the brass of the score play, or every line if there is none: 8 at most. Without --instruments, each is chosen from the name of its part.
+Without --lines, the brass of the score play, or every line if there is none. Without --instruments, each is chosen from the name of its part.
 --ensemble takes the musicians, the room and the microphones of a preset: its channel 1 plays the first line, and so on.
 --tracks also writes each musician alone. These files have the same length and gain, and add up to the mix.
 """

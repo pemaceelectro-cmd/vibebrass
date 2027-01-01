@@ -256,10 +256,10 @@ every note without an effect.
 
 ## Ensembles
 
-One to eight musicians, of any instruments (`performance/ensemble.py`), in a room (`on_stage` in `performance/stage.py`). The listener accepted the first seven samples; the unison of the whole ensemble came after.
+Any number of musicians, of any instruments (`performance/ensemble.py`), in a room (`on_stage` in `performance/stage.py`). The listener accepted the first seven samples; the unison of the whole ensemble came after.
 The single players and their samples are the same as before.
 
-- **Channels.** A musician plays what comes on one MIDI channel, with its breath, wheel and hand. Those who share a channel play in unison. Notes that an instrument does not have
+- **Channels.** A musician plays what comes on one channel, numbered from 1 and not limited to the 16 of MIDI, with its breath, wheel and hand. Those who share a channel play in unison. Notes that an instrument does not have
   are reported per musician, as well as the channels that nobody listens to.
 - **All in unison.** `Ensemble(unison=True)` makes everyone play the first channel that has notes, whatever their own; other channels with notes are reported as unheard. An instrument that
   does not reach the part plays it octaves away: those that leave the fewest notes out, then the nearest. Without this option nothing is transposed.
@@ -278,7 +278,7 @@ The single players and their samples are the same as before.
   dB) and, in the plug-in, from one attack to the next (0.3 dB with the usual round robin, 1 dB between the softest and the loudest of 30). What the room does is left alone: its resonances still set two notes apart by 1 to 2 dB in the usual case.
 - **Intonation.** `Musician.style` has `equal` at 0.5: players who listen to each other correct half of what their instruments do, by assumption. A chord of natural harmonics would
   otherwise have notes 14 cents flat beside others 20 cents sharp. 0 gives them back.
-- **Places.** `line`, `square` (its corners for four players, filled from the front otherwise), `arc` (all facing the conductor) and `two_rows` (those behind between those in front), 1.3 m apart,
+- **Places.** `line`, `square` (its corners for four players, filled from the front otherwise), `arc` (all facing the conductor, in arcs of 8 at most, one behind the other) and `two_rows` (those behind between those in front), 1.3 m apart,
   the first row 1.5 m from the conductor. Musicians are numbered from the left of the front row, as the hall sees them.
 - **Bells.** Trumpets and trombones point ahead, horns behind and to the right of the player, tubas up. Each player is two sources of the room, the sound on the axis and the duller one from behind. The
   direct sound and each of the 24 reflections take a share of both, after the angle at which they leave the bell; the diffuse field gets their mean. So a horn is brilliant in the wall
@@ -294,7 +294,8 @@ The reading and the tempo come from VibeStrings. These are plain rules, not a mo
 
 - **Read:** `.musicxml`, `.xml`, `.mxl`, by parts or by measures; notes, ties, voices, chords, grace notes, transposing parts, repeats, endings, D.C., D.S., Fine and Coda.
 - **One player, one line.** A staff takes as many players as the most notes it has at once, 4 at most. Chords go from the first player down. When a staff of its own has a lone note, all its players
-  join, unless another voice has a rest there, or "1.", "2." or "solo" is written; "a 2" or "tutti" ends that. The brass parts play, or every part if there is none, 8 lines at most.
+  join, unless another voice has a rest there, or "1.", "2." or "solo" is written; "a 2" or "tutti" ends that. The brass parts play, or every part if there is none, without a limit. In a room that is too
+  small for so many, the musicians stand closer, 0.8 m apart at least, then the conductor moves towards the middle of the hall (`fitted` in `presets/ensembles.py`).
 - **Instruments** come from the names of the parts, in English, French, German, Italian and Spanish, else from their sound or their range. A trombone part that goes under E2 gets the bass trombone; a cornet or a
   flugelhorn gets the trumpet, a euphonium the tenor trombone. Notes out of reach are left out and named. A line moves by octaves only when more than half of it is out of reach.
 - **Time** comes from the whole score, so that players stay together: the playback tempo of the file, else the metronome mark, else tempo words, else 100 quarter notes a minute; rit., accel., a tempo, fermatas (1.8 times longer).

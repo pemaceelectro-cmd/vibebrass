@@ -157,10 +157,10 @@ def test_a_staff_is_shared_between_its_players(tmp_path):
     assert second == [(62, 0), (67, 2), (65, 6), (70, 12)]                 # a lone note is for both, except under a rest and "1."
 
 
-def test_not_more_than_eight_lines_and_the_brass_first(tmp_path):
+def test_all_the_brass_play_or_every_line_without_brass(tmp_path):
     bar = [n("C4", 16)]
     found = desks(musicxml.read(written(tmp_path, ("Flute", bar), *((f"Trumpet {k}", bar) for k in range(9)), ("Tuba", bar))))
-    assert render.proposed(found) == list(range(2, 10))
+    assert render.proposed(found) == list(range(2, 12))
     assert render.proposed(desks(musicxml.read(written(tmp_path, ("Flute", bar), ("Oboe", bar))))) == [1, 2]
 
 
@@ -300,6 +300,22 @@ def test_what_is_not_played_is_said(tmp_path):
     assert render.Renderer().render(asked).unheard == ["Horn"]
     with pytest.raises(ScoreError, match="choose lines"):
         render.Renderer().render(render.Request(**{**vars(asked), "desks": (1, 7)}))
+
+
+def test_the_brass_of_an_orchestra_play_together(tmp_path):
+    """3 trumpets, 4 horns, 2 tenor trombones, a bass trombone and a tuba."""
+    section = [*((f"Trompette {k}", "Bb4") for k in (1, 2, 3)), *((f"Cor {k}", "F4") for k in (1, 2, 3, 4)), *((f"Trombone ténor {k}", "D4") for k in (1, 2)),
+               ("Trombone basse", "Bb2"), ("Tuba", "Bb1")]
+    path = written(tmp_path, ("Violons", [n("D5", 16)]), *((name, [n(pitch, 4) + n("R", 12)]) for name, pitch in section))
+    found = desks(musicxml.read(path))
+    playing = render.proposed(found)
+    ids = [render.cast(found)[k] for k in playing]
+    assert ids == ["trumpet_bb", "trumpet_bb_2", "trumpet_bb_3", "horn_double", "horn_double_2", "horn_double_3", "horn_double_4",
+                   "trombone_tenor", "trombone_tenor_2", "trombone_bass", "tuba_bb"]
+    done = render.Renderer().render(request(path, tmp_path / "mix.wav", True, space="chamber_hall", ids=ids, human=1.0))
+    assert len(done.files) == 12 and done.notes == 11 and not (done.refused or done.silent or done.unheard)
+    mix, *tracks = map(samples, done.files)
+    assert np.max(np.abs(mix - sum(tracks))) < 1e-5 and all(t.any() for t in tracks)
 
 
 @pytest.mark.parametrize("name, lines", [("quintet_fanfare", 5), ("swing_blues", 4)])

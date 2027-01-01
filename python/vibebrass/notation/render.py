@@ -17,7 +17,6 @@ import numpy as np
 from .. import wav
 from ..audition import note_name
 from ..calibration.bank import Bank
-from ..performance.ensemble import LARGEST
 from ..performance.stage import on_stage_in_blocks
 from ..presets import ensembles, instruments
 from ..presets import microphones as microphone_presets
@@ -64,9 +63,9 @@ def suggest(desk):
 
 
 def proposed(found):
-    """Numbers of the desks to begin with: the brass, or every line if there is none, and not more than an ensemble has."""
+    """Numbers of the desks to begin with: the brass, or every line if there is none."""
     brass = [d.number for d in found if suggest(d)[1]]
-    return (brass or [d.number for d in found])[:LARGEST]
+    return brass or [d.number for d in found]
 
 
 def cast(found, playing=None):
@@ -84,14 +83,15 @@ def ensemble_of(found, ids, space="chamber_hall", layout="arc", human=1.0, vibra
     names, rows = set(), []
     for channel, (desk, id_) in enumerate(zip(found, ids), 1):
         base = desk.staff.name + (f" {desk.rank + 1}" if desk.of > 1 else "")
-        name = next(n for n in (base, *(f"{base} ({k})" for k in range(2, 100))) if n not in names)
+        name = next(n for n in (base, *(f"{base} ({k})" for k in range(2, len(ids) + 2))) if n not in names)
         names.add(name)
         rows.append(ensembles.new_musician(name, id_, channel, **({"automatic_vibrato": True, "vibrato_cents": 10.0} if vibrato else {})))
     name = title.strip() or "From a score"
+    room, spacing = ensembles.fitted(space, layout, len(rows), 1.0 if space == "small_room" else 1.3)
     return {"schema_version": 1, "type": "ensemble", "id": slug(name), "name": name, "description": "Made from a score: channel 1 is its first line.", "provenance": "",
             "references": {"microphones": "chamber_ortf" if space in ("small_room", "chamber_hall") else "hall_ortf"},
-            "parameters": {"musicians": rows, "layout": {"kind": layout, "spacing_m": 1.0 if space == "small_room" else 1.3},
-                           "playing": {"unison": False, "human": float(human), "seed": 1}, "room": ensembles.room_values(space)}}
+            "parameters": {"musicians": rows, "layout": {"kind": layout, "spacing_m": spacing},
+                           "playing": {"unison": False, "human": float(human), "seed": 1}, "room": room}}
 
 
 @dataclass(frozen=True)
