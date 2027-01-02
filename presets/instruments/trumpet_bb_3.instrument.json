@@ -59,7 +59,7 @@
       "roundness_m": 9e-05
     },
     "sound": {
-      "brassiness": 1.1,
+      "brassiness": 0.55,
       "breath_noise": 0.02,
       "valve_noise_db": 48.0
     },

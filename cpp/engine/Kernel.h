@@ -16,6 +16,7 @@ constexpr double kEngineRate = 96000.0;                // Hz
 constexpr int kHop = 16;                               // samples between two values of the controls
 constexpr int kSegments = 4;                           // of the outward tube
 constexpr int kLine = 4096;                            // samples, power of two
+constexpr int kStopped = 1;                            // state of the bell of a horn that the hand stops
 constexpr double kHopRate = kEngineRate / kHop;
 constexpr int kLargest = 32;                           // hops computed at once
 constexpr double kSoundSpeed = 347.2, kAirDensity = 1.177;      // m/s, kg/m3
@@ -31,7 +32,7 @@ struct Controls {
 
 /// What the loop needs of an air column. Made from the file once, then read only.
 struct AirColumn {
-  double compliance = 0, inertance = 0, firstImpedance = 0, lipWidth = 0, steepening = 0, segmentDelay = 0, throatArea = 0;
+  double compliance = 0, inertance = 0, firstImpedance = 0, lipWidth = 0, steepening = 0, stoppedSteepening = 0, segmentDelay = 0, throatArea = 0;
   double roundness = 0;                                // m Hz: height of the opening under which it is also narrower, times the frequency of the lips
   int routesApart = 0;                                 // from a bell to the same with the next place of the plunger
   Buffer scatter;                                      // [cell]

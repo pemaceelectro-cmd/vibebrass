@@ -31,8 +31,9 @@ LINE = 4096                 # samples, power of two
 MOUTH, LIP_FREQUENCY, LIP_OPENING, LIP_MASS, LIP_Q, DELAY_A, DELAY_B, FADE, BREATH, PLACE_A, PLACE_B, BUZZ, BUZZ_FREQUENCY, BUZZ_LEAD = range(14)
 CONTROLS = 14
 # Physical constants of an instrument. ROUTES: from a bell to the same with the next place of the plunger. ROUNDNESS: height of the opening under which it is
-# also narrower, times the frequency of the lips, m Hz.
-COMPLIANCE, INERTANCE, FIRST_IMPEDANCE, LIP_WIDTH, STEEPENING, SEGMENT_DELAY, DENSITY, THROAT_AREA, ROUTES, ROUNDNESS = range(10)
+# also narrower, times the frequency of the lips, m Hz. STOPPED_STEEPENING: STEEPENING while the hand of a horn player stops the bell, the state STOPPED of it.
+COMPLIANCE, INERTANCE, FIRST_IMPEDANCE, LIP_WIDTH, STEEPENING, SEGMENT_DELAY, DENSITY, THROAT_AREA, ROUTES, ROUNDNESS, STOPPED_STEEPENING = range(11)
+STOPPED = 1
 Y, V, FLOW, NOISE, CUP, MIDDLE, SINCE, PERIOD, TURN = range(9)         # state of the lips. SINCE: samples since they went up through their MIDDLE
 MIDDLE_TIME = 0.01          # s
 
@@ -69,7 +70,7 @@ def process(out, mouthpiece, start, count, controls, route, constants, scatter, 
     and of the horn."""
     dt, apart_by = 1 / fs, int(constants[ROUTES])
     c_cup, inertance, z1 = constants[COMPLIANCE], constants[INERTANCE], constants[FIRST_IMPEDANCE]
-    width, steep, segment, rho = constants[LIP_WIDTH], constants[STEEPENING], constants[SEGMENT_DELAY], constants[DENSITY]
+    width, segment, rho = constants[LIP_WIDTH], constants[SEGMENT_DELAY], constants[DENSITY]
     roundness = constants[ROUNDNESS]
     noise_gain = 0.5 * rho / constants[THROAT_AREA] ** 2
     taps, cells = bells.shape[1], waves.shape[1]
@@ -83,6 +84,8 @@ def process(out, mouthpiece, start, count, controls, route, constants, scatter, 
         t = start + i
         k = t // HOP
         if i == 0 or t % HOP == 0:
+            before = constants[STOPPED_STEEPENING if states[route[0, k]] == STOPPED else STEEPENING]
+            after = constants[STOPPED_STEEPENING if states[route[1, k]] == STOPPED else STEEPENING]
             for j in range(CONTROLS):
                 step[j] = (controls[j, k + 1] - controls[j, k]) / HOP
                 now[j] = controls[j, k] + (t % HOP) * step[j]
@@ -140,6 +143,7 @@ def process(out, mouthpiece, start, count, controls, route, constants, scatter, 
             there[j] = there[j - 1] + apart[j - 1]
         there[0] = entering
         # Tube, outward.
+        steep = before + fade * (after - before)
         for j in range(SEGMENTS):
             line = lines[j]
             line[w] = z

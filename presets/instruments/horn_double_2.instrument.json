@@ -51,7 +51,7 @@
     "lips": {
       "ratio_soft": 0.8,
       "ratio_loud": 0.725,
-      "mass_kg_per_m2": 5.9,
+      "mass_kg_per_m2": 5.2,
       "tension": 0.25,
       "quality": 16.0,
       "width_m": 0.0136,
@@ -59,7 +59,7 @@
       "roundness_m": 0.00031
     },
     "sound": {
-      "brassiness": 0.9,
+      "brassiness": 0.4,
       "breath_noise": 0.02,
       "valve_noise_db": 48.0
     },
@@ -71,7 +71,8 @@
       "short_above": 61,
       "stopped_lowest": 53,
       "stopped_highest": 72,
-      "stopped_db": -10.0
+      "stopped_db": -10.0,
+      "stopped_brassiness": 0.9
     },
     "hand": {
       "hand_distance_m": 0.12,

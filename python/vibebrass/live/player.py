@@ -147,7 +147,7 @@ class LivePlayer:
         self.kit, self.tables = kit, shared or tables(kit)
         i = self.instrument = kit.instrument
         self.player = Player(i, kit.calibration, Style())
-        self.voice = Voice(i.air, i.lips.width, i.brassiness, roundness=i.lips.roundness)
+        self.voice = Voice(i.air, i.lips.width, i.brassiness, roundness=i.lips.roundness, stopped=i.stopped_brassiness)
         self.rng = np.random.default_rng(3)
         self.want = {"breath": MEDIUM, "vibrato": 0.0, "automatic vibrato": 0.0, "vibrato rate": 0.5, "brightness": 0.5, "hand": 0.0, "bend": 0.0}
         self.at = dict(self.want)

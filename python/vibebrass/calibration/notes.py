@@ -81,7 +81,7 @@ def held_controls(instrument, row, layer, pressure, trim, seconds, equal=0.0, no
 
 
 def play(instrument, row, layer, pressure, trim, seconds=None, **kw):
-    voice = Voice(instrument.air, instrument.lips.width, instrument.brassiness, roundness=instrument.lips.roundness)
+    voice = Voice(instrument.air, instrument.lips.width, instrument.brassiness, roundness=instrument.lips.roundness, stopped=instrument.stopped_brassiness)
     return voice.render(*held_controls(instrument, row, layer, pressure, trim, seconds or instrument.settling, **kw))
 
 
@@ -121,7 +121,7 @@ def _off_after_slur(instrument, row, layer, found, lift, other=0.9):
     controls, route = held_controls(instrument, row, layer, found[0], found[1], instrument.settling, lift=lift)
     t = np.arange(controls.shape[1]) * kernel.HOP / FS
     controls[kernel.LIP_FREQUENCY] *= other ** np.clip(1 - (t - 0.3) / 0.02, 0, 1)
-    cup = Voice(instrument.air, instrument.lips.width, instrument.brassiness, roundness=instrument.lips.roundness).render(controls, route)[1]
+    cup = Voice(instrument.air, instrument.lips.width, instrument.brassiness, roundness=instrument.lips.roundness, stopped=instrument.stopped_brassiness).render(controls, route)[1]
     f = _frequency(instrument, row)
     heard, steady = measure.pitch(cup[-int(0.2 * FS):], FS, f)
     return abs(measure.cents(max(heard, 1.0), f)) if steady > 0.9 else np.inf

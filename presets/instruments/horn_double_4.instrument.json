@@ -59,7 +59,7 @@
       "roundness_m": 0.00017
     },
     "sound": {
-      "brassiness": 1.0,
+      "brassiness": 0.45,
       "breath_noise": 0.02,
       "valve_noise_db": 48.0
     },
@@ -71,7 +71,8 @@
       "short_above": 61,
       "stopped_lowest": 53,
       "stopped_highest": 72,
-      "stopped_db": -10.0
+      "stopped_db": -10.0,
+      "stopped_brassiness": 1.0
     },
     "hand": {
       "hand_distance_m": 0.12,

@@ -38,8 +38,26 @@ The spectra were compared with 455 notes of real instruments, pp, mf and ff, fro
 
 With lips that open at once over their whole width, the soft notes of the horn, the trombones and the tuba had 15 to 20 dB too much between 1.5 and 4 kHz; the trumpet was close. The opening of round
 lips is `width · y² / (y + r)`, with `y` its height and `r` 0.1 to 0.25 mm at B flat 3 (`Lips.roundness`), less for higher notes, which use less of the lips. It closes softly instead of at once, and the
-treble of soft notes goes down. The difference is now usually 5 to 10 dB or less. Loud notes, whose treble is made by the tube, change little; those of the horn and the trombones are still somewhat bright.
+treble of soft notes goes down. The difference is now usually 5 to 10 dB or less. Loud notes, whose treble is made by the tube, change little with them.
 The notes of TinySOL were recorded in a room and close to the bell, so a few dB mean nothing.
+
+With the whole steepening that the physics gives (brassiness 100 %), the fortissimo of the trumpets and of the horns sounded saturated rather than brassy. On 2027-01-02 it was compared with two series of
+real notes, TinySOL and those of the [University of Iowa](https://theremin.music.uiowa.edu/MIS.html) (one player of each instrument, without a room). Medians, dB of each band against the whole sound:
+
+| ff | 1 to 2 kHz | 2 to 4 | 4 to 8 | 8 to 16 |
+|---|---|---|---|---|
+| Trumpet, Iowa | -1.6 | -9 | -26 | -52 |
+| Trumpet, TinySOL | -5.4 | -6 | -7 | -19 |
+| Model, 100 % | -5.6 | -5 | -9 | -22 |
+| Model, 50 %, now | -4.8 | -5 | -14 | -36 |
+| Horn, Iowa | -13 | -19 | -35 | -56 |
+| Horn, TinySOL | -15 | -22 | -36 | -59 |
+| Model, 100 % | -5 | -11 | -30 | -56 |
+| Model, 42 %, now | -7 | -18 | -45 | -71 |
+
+The two trumpets disagree: TinySOL is as bright as the model was, with the microphone close to the bell, and the ff of Iowa is hardly louder than its mf. The model is now between the two, by choice, after a listener
+found it too harsh. Both horns say that it was too bright. Changing the lips instead (`ratio_loud`) also took the 1 to 4 kHz away, which makes the sound dull. The trombones and the tuba did not change.
+The other trumpets have 45 and 55 %, the other horns 40, 50 and 45 %. The notes of the horns that the hand stops keep about the whole of it (`stopped_brassiness`): that is what makes them metallic.
 
 ## Calibration
 
@@ -47,9 +65,9 @@ The lips follow one rule for every note (`Lips` in `model/instrument.py`): a mas
 of the note at pp and 72.5 % at ff. For each of the 33 notes and 5 dynamics, `calibration/notes.py` then finds two numbers: the pressure of
 the mouth that gives the wanted level, and `trim`, the small change of length that gives the wanted pitch.
 
-- Every trial starts from silence, and the note must also come when the lips rise to it from below, and when they come down from 2 % too high: a loud attack could throw a few high notes a semitone up. Five high notes (78 and 81 to 84) needed lips set 2 to 4 % higher for that.
-- Result, E3 to C6, pp to ff: pitch within 1 cent, level within 0.3 dB. Pressures from 1 to 6.9 kPa, trims from -62 to +31 cents.
-- Median centre of the spectrum: 770 Hz at pp, 1060 Hz at mf, 2350 Hz at ff.
+- Every trial starts from silence, and the note must also come when the lips rise to it from below, and when they come down from 2 % too high: a loud attack could throw a few high notes a semitone up. Four high notes (81 to 84) needed lips set 2 to 4 % higher for that.
+- Result, E3 to C6, pp to ff: pitch within 1 cent, level within 0.3 dB. Pressures from 1 to 7.4 kPa, trims from -63 to +29 cents.
+- Median centre of the spectrum: 750 Hz at pp, 980 Hz at mf, 1780 Hz at ff.
 - It takes 17 s.
 
 `trim` is large for the lowest notes. A real player does this with the embouchure; here the tube gives it, which is simpler and always lands on the note.

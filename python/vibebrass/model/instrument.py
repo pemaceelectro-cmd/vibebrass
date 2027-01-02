@@ -69,6 +69,7 @@ class Instrument:
     harmonic_cents: tuple = ()          # by which the harmonics, from the 2nd on, are out of tune on this one: two instruments of a kind never are in the same way
 
     kind = "valved"
+    stopped_brassiness = None
     settling = 0.7                      # s, for a note to reach its level by itself: how long the calibration waits
     unaided = 0.7                       # share of that rise that is left once the tongue and the lips help: a short note lasts at least that long
 
@@ -324,6 +325,7 @@ class HornInstrument(Instrument):
     stopped_lowest: int = 53
     stopped_highest: int = 72
     stopped_db: float = -10.0           # level of the stopped notes against the open ones
+    stopped_brassiness: float | None = None     # None: that of the open notes
     hand_distance: float = 0.12         # m, from the open end
     hand_length: float = 0.12
     hand_open_radius: float = 0.0376

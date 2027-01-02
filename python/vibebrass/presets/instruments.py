@@ -69,6 +69,8 @@ HORN = (
     Field(("horn", "stopped_lowest"), "Lowest stopped note", kind="note", low=12, high=108),
     Field(("horn", "stopped_highest"), "Highest stopped note", kind="note", low=12, high=108),
     Field(("horn", "stopped_db"), "Level of the stopped notes", "dB", -24.0, 6.0, help="Against the open ones."),
+    Field(("horn", "stopped_brassiness"), "Brassiness of the stopped notes", "%", 0.0, 2.0, 100.0, optional=True,
+          help="What makes them metallic. When it is not given, that of the open notes."),
 )
 HAND = (
     _mm(("hand", "hand_distance_m"), "Hand, distance from the open end", 0.03, 0.3),
@@ -187,7 +189,8 @@ def document(instrument, provenance, description=""):
         for f in group:
             if f.path[-2:-1] == ("levels_db",):
                 continue
-            put(p, f.path, getattr(sources.get(f.path[0], instrument), _plain(f.path[-1])))
+            if (value := getattr(sources.get(f.path[0], instrument), _plain(f.path[-1]))) is not None:
+                put(p, f.path, value)
     for name, _, group in ((name, *MUTES[name]) for name in MUTES if name in instrument.mutes):
         for f in group:
             put(p, f.path, getattr(instrument.mutes[name], _plain(f.path[-1])))

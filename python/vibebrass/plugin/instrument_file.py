@@ -33,6 +33,7 @@ def entries(doc, instrument, calibration):
     out["notes/opening"] = np.array([instrument.fittings[k][1] for k in places])
     if instrument.kind == "horn":
         out["notes/stopped"] = np.array([instrument.stopped(way[2]) for way in instrument.ways]).astype(int)
+        out["play/stopped_brassiness"] = float(instrument.brassiness if instrument.stopped_brassiness is None else instrument.stopped_brassiness)
     if instrument.kind == "slide":
         out["notes/slide"] = np.array([instrument.slide(r) for r in rows])
         out["notes/beyond"] = np.array([instrument.beyond(r) for r in rows])

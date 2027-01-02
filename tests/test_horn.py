@@ -1,5 +1,6 @@
 """The double horn as delivered: the fingerings of both sides, every note in tune, the hand in the bell, and slurs."""
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -83,7 +84,8 @@ def test_every_note_speaks_in_tune_and_soon(stopped):
     found = run(one, [(p, k) for p in (STOPPED if stopped else HORN.notes) for k in (0, 2, 4)])
     assert np.max(np.abs(found[:, 0])) < 4 and np.max(np.abs(found[:, 1])) < 2 and np.max(found[:, 2]) < 0.14
     bright = found[:, 3].reshape(-1, 3)
-    assert np.all(bright[:, 2] > 1.4 * bright[:, 0])
+    # On the horn of TinySOL, 1.0 to 1.3 above E4, 1.5 to 2 for most notes below.
+    assert np.all(bright[:, 2] > 1.2 * bright[:, 0]) and (stopped or np.median(bright[:, 2] / bright[:, 0]) > 1.5)
 
 
 def test_the_hand_makes_the_sound_softer_and_metallic():
@@ -175,3 +177,17 @@ def test_the_stopped_range_is_checked():
     doc["parameters"]["horn"]["stopped_lowest"] = 73
     with pytest.raises(PresetError, match="stopped note"):
         library.build(doc)
+
+
+def test_the_stopped_notes_have_their_own_brassiness():
+    """The open ones are mellow; the hand keeps the metal of the whole steepening. Without a value of its own, that of the open notes."""
+    def bright(instrument, stopped):
+        x = Player(instrument, PLAYER.calibration, PLAYER.style).render([Note(0, 1, 56, 2, stopped=stopped)])[0]
+        return measure.centroid(x[int(0.6 * FS):int(0.9 * FS)], FS)
+    same = replace(HORN, stopped_brassiness=None)
+    same.__dict__["air"] = HORN.air
+    assert bright(HORN, True) > 1.4 * bright(same, True) and bright(HORN, False) == bright(same, False)
+    doc = Library().load("instrument", "horn_double")
+    assert Library().build(doc).stopped_brassiness == 1.0
+    del doc["parameters"]["horn"]["stopped_brassiness"]
+    assert Library().build(doc).stopped_brassiness is None

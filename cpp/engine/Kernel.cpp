@@ -92,6 +92,8 @@ void Kernel::process(double* out, const Controls& controls, const int (&route)[2
   const double* const scatter = air_.scatter.data();
   double p = cup_, y = y_, v = v_, flow = flow_, hiss = hiss_, middle = middle_, since = since_, period = period_, turn = turnOfBuzz_;
   const double follow = dt / 0.01;
+  const auto steepeningOf = [&](int r) { return air_.states[static_cast<std::size_t>(r)] == kStopped ? air_.stoppedSteepening : air_.steepening; };
+  const double before = steepeningOf(route[0]), change = steepeningOf(route[1]) - before;
   std::uint64_t seed = seed_;
   for (int hop = 0; hop < hops; ++hop, out += kHop) {
     double from[kRows], step[kRows], wave[kHop];
@@ -158,10 +160,11 @@ void Kernel::process(double* out, const Controls& controls, const int (&route)[2
       double z = on[cells];
       turn_ = 1 - turn_;
       // Tube, outward: the crests go faster.
+      const double steepening = before + fade * change;
       for (int s = 0; s < kSegments; ++s) {
         double* line = lines_[s];
         line[w] = z;
-        z = read(line, n, segment - air_.steepening * line[static_cast<std::size_t>((n - whole) & (kLine - 1))]);
+        z = read(line, n, segment - steepening * line[static_cast<std::size_t>((n - whole) & (kLine - 1))]);
       }
       wave[i] = z;
     }

@@ -20,13 +20,15 @@ def mutes(bell_radius, **changes):
     return {name: mute.scaled(bell_radius / 0.0615, **changes.get(name, {})) for name, mute in MUTES.items()}
 
 
+# The full steepening of the wave (brassiness 1) made the fortissimo of the trumpets and of the horns harsh: too much above 2 to 4 kHz. Theirs was set between two series
+# of real notes (docs/ALGORITHMS.md, Timbre). The stopped notes of the horns keep all of it: that is what makes them metallic.
 # Cup, leadpipe, tube and bell: fitted so that the resonances 2 to 10 make a harmonic series, starting from usual sizes (tools/tune_bore.py).
 # The tube is then 45 mm longer: the lips sound above the resonances, and the player pulls the tuning slide.
 TRUMPET = Instrument(
     "trumpet_bb", "Trumpet 1",
     Bore(cup_volume=1.21e-6, throat_radius=1.83e-3, throat_length=6e-3, backbore_length=0.0764, entry_radius=4.15e-3, leadpipe_length=0.2336,
          tube_radius=5.83e-3, tube_length=0.5765, bell_length=0.5332, bell_radius=0.0615, bell_flare=0.577),
-    Lips(roundness=2e-4), open_note=46, lowest=52, highest=84, mutes=MUTES)
+    Lips(roundness=2e-4), open_note=46, lowest=52, highest=84, brassiness=0.5, mutes=MUTES)
 
 # Trombones: fitted in the same way, from the usual sizes of a tenor with a bore of 13.9 mm and a bass with one of 14.3 mm.
 TENOR = SlideInstrument(
@@ -51,7 +53,7 @@ HORN = HornInstrument(
     Bore(cup_volume=2.62e-6, throat_radius=2.3e-3, throat_length=8e-3, backbore_length=0.0601, entry_radius=4.3e-3, leadpipe_length=0.4858,
          tube_radius=6e-3, tube_length=0.7603 + 0.09, bell_length=1.5106, bell_radius=0.155, bell_flare=0.831),
     Lips(ratio_soft=0.80, mass=5.9, quality=16.0, width=0.014, mass_slope=1.35, roundness=2e-4), open_note=34, lowest=35, highest=77, levels_db=(80.0, 86.0, 92.0, 98.5, 106.0),
-    long_tube=0.9824 + 0.09,
+    brassiness=0.42, stopped_brassiness=1.0, long_tube=0.9824 + 0.09,
     mutes={"straight": Straight(length=0.24, inner_radius=0.018, outer_radius=0.09, gap=0.0035, level_db=-9.5, level_slope_db=0.5)})
 
 # Contrabass tuba: fitted in the same way, from the usual sizes of one in B flat with a bore of 19.2 mm. The bell is taken from the end of the valves on.
@@ -72,24 +74,24 @@ def another(first, number, harmonic_cents, bore, lips, **more):
 
 
 # Dark: larger cup and bell, rounder lips; that of the trumpet and of the horn opens more slowly. Bright: the opposite, with lighter lips.
-TRUMPET_2 = another(TRUMPET, 2, (0, 0, -3, -4, 6, 0, 0, 5, 0, 0, 0), slide_use=0.7, brassiness=0.9,
+TRUMPET_2 = another(TRUMPET, 2, (0, 0, -3, -4, 6, 0, 0, 5, 0, 0, 0), slide_use=0.7, brassiness=0.45,
                     bore=dict(cup_volume=1.331e-6, tube_length=0.5735, bell_radius=0.06273, bell_flare=0.6001),
                     lips=dict(width=0.0116, roundness=3.1e-4))
-TRUMPET_3 = another(TRUMPET, 3, (-3, -5, 2, 6, 7, 0, 2, 0, 0, 0, 0), slide_use=0.3, brassiness=1.1,
+TRUMPET_3 = another(TRUMPET, 3, (-3, -5, 2, 6, 7, 0, 2, 0, 0, 0, 0), slide_use=0.3, brassiness=0.55,
                     bore=dict(cup_volume=9.92e-7, tube_length=0.5823, bell_radius=0.05965, bell_flare=0.5193),
                     lips=dict(mass=3.48, quality=13.2, width=0.013, roundness=9e-5))
 TENOR_2 = another(TENOR, 2, (-1, -1, 0, 1, 0, 0, 4, 3, 5, 0, 0), brassiness=0.9,
                   bore=dict(cup_volume=7.529e-6, tube_length=1.5826, bell_radius=0.1102, bell_flare=0.7401),
                   lips=dict(roundness=3.75e-4),
                   mutes=TENOR.mutes | {"straight": replace(TENOR.mutes["straight"], gap=0.0034)})      # else C2 does not speak with it
-HORN_2 = another(HORN, 2, (-2, 1, -1, 2, 6, 0, -2, 7, 0, 0, 5), slide_use=0.7, brassiness=0.9, long_tube=1.0791,
+HORN_2 = another(HORN, 2, (-2, 1, -1, 2, 6, 0, -2, 7, 0, 0, 5), slide_use=0.7, brassiness=0.4, stopped_brassiness=0.9, long_tube=1.0791,
                  bore=dict(cup_volume=2.934e-6, tube_length=0.8395, bell_radius=0.1581, bell_flare=0.8726),
-                 lips=dict(width=0.0136, roundness=3.1e-4))
-HORN_3 = another(HORN, 3, (-3, -3, 0, 2, 0, 0, -3, 2, 0, 0, -2), slide_use=0.3, brassiness=1.1, long_tube=1.0601,
+                 lips=dict(mass=5.2, width=0.0136, roundness=3.1e-4))       # with the mass of the first, C sharp 5 does not speak ff
+HORN_3 = another(HORN, 3, (-3, -3, 0, 2, 0, 0, -3, 2, 0, 0, -2), slide_use=0.3, brassiness=0.5, stopped_brassiness=1.1, long_tube=1.0601,
                  bore=dict(cup_volume=2.148e-6, tube_length=0.8614, bell_radius=0.1503, bell_flare=0.7479),
                  lips=dict(mass=5.13, quality=17.6, width=0.0151, roundness=9e-5))
 # The hand closes the bell more, with a longer leadpipe and a narrower throat.
-HORN_4 = another(HORN, 4, (2, 4, 4, 1, -12, 0, -10, -7, 0, 0, 1), long_tube=1.0715, hand_open_radius=0.0301,
+HORN_4 = another(HORN, 4, (2, 4, 4, 1, -12, 0, -10, -7, 0, 0, 1), brassiness=0.45, long_tube=1.0715, hand_open_radius=0.0301,
                  bore=dict(cup_volume=2.882e-6, throat_radius=2.185e-3, backbore_length=0.0691, leadpipe_length=0.5344, tube_length=0.7565, bell_flare=0.8061),
                  lips=dict(roundness=1.7e-4))
 TRUMPETS, TENORS, HORNS = (TRUMPET, TRUMPET_2, TRUMPET_3), (TENOR, TENOR_2), (HORN, HORN_2, HORN_3, HORN_4)

@@ -137,7 +137,7 @@ def test_slurs_are_those_of_a_real_player():
         return (found[1] - found[0]) * np.sign(b - a), 20 * np.log10(level[int(0.47 * FS):int(0.56 * FS)].min() / min(level[int(0.4 * FS)], level[int(0.8 * FS)]))
     valve, leap = ((70, 68), (75, 77), (62, 60)), ((72, 65), (70, 77), (69, 64))
     assert all(len({TRUMPET.ways[n - TRUMPET.lowest][1] for n in pair}) == 1 for pair in valve)
-    found = np.array(run(one, [(seed, pair) for pair in (*valve, *leap) for seed in range(8)])).reshape(6, 8, 2)
+    found = np.array(run(one, [(seed, pair) for pair in (*valve, *leap) for seed in range(24)])).reshape(6, 24, 2)       # with 8, the spread itself moves by a fifth
     bends, dips = np.moveaxis(found, 2, 0)
     assert np.median(bends[3:]) > 15 and np.median(bends[[0, 2]]) > 6
     assert -10 < np.median(dips[:3]) < -4 and np.all(np.std(dips[:3], axis=1) > 0.8) and np.median(np.std(dips[3:], axis=1)) > 0.8

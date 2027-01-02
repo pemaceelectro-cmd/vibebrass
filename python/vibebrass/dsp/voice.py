@@ -10,8 +10,8 @@ REFERENCE = 233.08
 
 
 class Voice:
-    def __init__(self, air, lip_width, brassiness, seed=1, roundness=0.0):
-        self.air, self.constants = air, air.constants_for(lip_width, brassiness, REFERENCE * roundness)
+    def __init__(self, air, lip_width, brassiness, seed=1, roundness=0.0, stopped=None):
+        self.air, self.constants = air, air.constants_for(lip_width, brassiness, REFERENCE * roundness, stopped)
         self.seed = seed
         self.reset()
 

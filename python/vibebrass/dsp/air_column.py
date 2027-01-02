@@ -49,11 +49,12 @@ class AirColumn:
     delays: np.ndarray                  # [valves], samples, homeward
     length: float                       # m: way of the sound where it gets steeper
 
-    def constants_for(self, lip_width, brassiness, roundness=0.0):
-        """roundness: m Hz, times the frequency of the lips."""
-        c = np.r_[self.constants, roundness]
+    def constants_for(self, lip_width, brassiness, roundness=0.0, stopped=None):
+        """roundness: m Hz, times the frequency of the lips. stopped: brassiness while the hand stops the bell, when it is another."""
+        c = np.r_[self.constants, roundness, 0.0]
         c[kernel.LIP_WIDTH] = lip_width
-        c[kernel.STEEPENING] = STEEP * brassiness * self.length / (acoustics.RHO * acoustics.C ** 3) * FS / kernel.SEGMENTS
+        whole = STEEP * self.length / (acoustics.RHO * acoustics.C ** 3) * FS / kernel.SEGMENTS
+        c[kernel.STEEPENING], c[kernel.STOPPED_STEEPENING] = brassiness * whole, (brassiness if stopped is None else stopped) * whole
         return c
 
 

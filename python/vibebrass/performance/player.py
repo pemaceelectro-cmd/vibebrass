@@ -844,7 +844,7 @@ class Player:
     def render(self, notes, breath=None, wheel=None, tail=0.5, hand=None):
         """(pressure at 1 m on the axis, Pa, at FS; refused notes)."""
         c, route, refused, moves = self.controls(notes, breath, wheel, tail, hand)
-        voice = Voice(self.instrument.air, self.instrument.lips.width, self.instrument.brassiness, self.style.seed, self.instrument.lips.roundness)
+        voice = Voice(self.instrument.air, self.instrument.lips.width, self.instrument.brassiness, self.style.seed, self.instrument.lips.roundness, self.instrument.stopped_brassiness)
         out = voice.render(c, route)[0]
         if self.style.brightness:
             out = shelf(out, SHELF_DB * float(np.clip(self.style.brightness, -1, 1)))

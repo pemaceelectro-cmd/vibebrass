@@ -82,7 +82,8 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file) {
   const std::size_t routes = delays.size();
   if (bells.dimensions() != 2 || horn.dimensions() != 2 || bells.shape(0) != routes || bells.shape(1) % 8 || horn.shape(1) % 8) wrong("air/bells");
   air.compliance = c[0], air.inertance = c[1], air.firstImpedance = c[2], air.lipWidth = lips.width, air.roundness = kReference * lips.roundness;
-  air.steepening = kSteep * f.number("play/brassiness", 1.0) * f.number("air/length") / (kAirDensity * kSoundSpeed * kSoundSpeed * kSoundSpeed) * kEngineRate / kSegments;
+  const double steepening = kSteep * f.number("air/length") / (kAirDensity * kSoundSpeed * kSoundSpeed * kSoundSpeed) * kEngineRate / kSegments, brassiness = f.number("play/brassiness", 1.0);
+  air.steepening = brassiness * steepening, air.stoppedSteepening = f.number("play/stopped_brassiness", brassiness) * steepening;
   air.segmentDelay = c[5], air.throatArea = c[7];
   air.routesApart = static_cast<int>(c[8]);
   if (std::abs(c[6] - kAirDensity) > 1e-9) wrong("air/constants");

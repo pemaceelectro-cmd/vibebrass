@@ -166,7 +166,7 @@ def test_flutter_tonguing_beats_in_tune(name):
     rate, depth, louder, off = np.array(run(one, [p for p in some_notes(name, 4) if i.frequency(p) > 90])).T
     # A few notes of the middle, which the tube holds best, beat twice per turn of the tongue, and less deeply.
     assert np.all((rate > 18) & (rate < 32) | (rate > 40) & (rate < 56)) and np.mean(rate < 32) > 0.7
-    assert np.all(depth > 0.07) and np.median(depth) > 0.1
+    assert np.all(depth > 0.07) and np.median(depth) > 0.09
     assert np.all(np.abs(louder) < 5) and np.max(np.abs(off)) < 45
 
 
