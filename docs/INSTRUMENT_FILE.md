@@ -23,7 +23,7 @@ A reader refuses a version that it does not know, and a file that is cut or dama
 ## Entries
 
 SI units. "Valves": index 0 to 6, the semitones that the valves add; with a slide, 5 places of the slide for each combination
-of thumb valves; on a horn, 7 for the B flat side, 7 for the F side, and these 7 again with the bell stopped; on a tuba, 0 to 8. The whole series comes again for each mute, and for each of the 5 places of the plunger, in the order straight, cup, harmon, plunger. "Note": the notes from the lowest; with a slide, rows for the other ways to play them follow; on a horn, those of the stopped notes. All these rows, but the stopped ones, come again for each mute in the same way. "Layer": pp, p, mf, f, ff.
+of thumb valves; on a horn, 7 for the B flat side, 7 for the F side, and these 7 again with the bell stopped; on a tuba, 0 to 8. The whole series comes again for each mute, and for each of the 5 places of the plunger, in the order straight, cup, harmon, plunger. "Note": the notes from the lowest; with a slide, rows for the other ways to play them follow; on a horn, those of the stopped notes. All these rows, but the stopped ones, come again for each mute in the same way. "Layer": pp, p, mf, f, ff, fff. Files of before fff stop at ff: the plug-in plays them so, and Python asks for a new export.
 
 | Name | Meaning |
 |---|---|
@@ -39,6 +39,7 @@ of thumb valves; on a horn, 7 for the B flat side, 7 for the F side, and these 7
 | `air/length` | m, way on which the wave gets steeper |
 | `notes/pressure`, `notes/trim` [note, layer] | Pa in the mouth; cents, positive for a shorter tube |
 | `notes/lift` [note] | Added to the frequency of the lips, as a share of the note |
+| `notes/sink` [note] | Taken from that share at fff, in proportion from ff on |
 | `notes/error_cents`, `error_db`, `centroid`, `rise` [note, layer] | What the calibration measured, and for `error_db` with a plunger what it takes from the level; `rise` in s also sets the help given to the attack |
 | `notes/note` [note], `notes/mute` [note], `notes/opening` [note] | MIDI note of the row; 0 without a mute, 1 straight, 2 cup, 3 harmon, 4 plunger; opening of the plunger, 0 to 1. A row whose pressure is 0 does not speak |
 | `notes/slide` [note], `notes/beyond` [note], `air/valves` [valves, 2] | Only with a slide: m of tube given by the slide; what of it the delay of its "valves" does not hold; which thumb valves are down |

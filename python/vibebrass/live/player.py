@@ -16,15 +16,14 @@ from ..dsp.air_column import FS
 from ..dsp.voice import Voice
 from ..model.bore import C
 from ..model.instrument import OutOfRange
-from ..performance.player import (ARTICULATIONS, BENDS, BLOOM_TIME, BUZZ_TIME, CHANGE_TIME, EASE_BACK, FAST, FLAT_TIME, GUSTS, HELPED, LATE_TIME, LONGEST, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
-                                  SLIDE_IN, SLIDE_WAVER, TOUCH_AHEAD, Move, Note, Player, Segment, Style, _chance, _smooth, _wander, easing, layer_of_controller, light_tongue, shelf_filter, slide_path, slide_scale)
+from ..performance.player import (ARTICULATIONS, BENDS, BLOOM_TIME, BUZZ_TIME, CHANGE_TIME, EASE_BACK, FAST, FLAT_TIME, GUSTS, HELPED, LATE_TIME, LONGEST, MEDIUM, PUSH_TIME, RATE, SHELF_DB, SHORTEST,
+                                  SLIDE_IN, SLIDE_WAVER, TOP, TOUCH_AHEAD, Move, Note, Player, Segment, Style, _chance, _smooth, _wander, easing, layer_of_controller, light_tongue, shelf_filter, slide_path, slide_scale)
 from .kit import OPEN
 
 SCOOP, RIP, FALL, DOIT = -2.0, -9.0, -7.0, 5.0      # semitones
 WAYS = {"flutter": dict(flutter=1.0), "scoop": dict(approach=SCOOP), "rip": dict(approach=RIP), "fall": dict(leave=FALL), "doit": dict(leave=DOIT)}
 SLURRED = ("normal", "tenuto", "flutter", "fall", "doit")            # the others always have the tongue
 FIXED = {"staccato": 0.13, "staccatissimo": 0.07}                    # s
-MEDIUM = 0.6                            # of the breath until its controller moves: mf
 ATTACK = 0.5                            # velocities change the push, the bloom and the buzz of an attack by this share at most
 TONGUE, TONGUE_BEND = 0.015, 0.040      # s, for the tongue to stop a note before the next one; more before a scoop, whose tube jumps
 CLOSING = 0.012                         # s, of that stop
@@ -190,7 +189,7 @@ class LivePlayer:
     def _note(self, pitch, layer):
         name = self.articulation
         a = ARTICULATIONS.get(name, ARTICULATIONS["normal"])
-        return Note(0.0, 1.0, pitch, min(layer + a.layers, 4.0), name if name in ARTICULATIONS else "normal", self.bell == STOPPED,
+        return Note(0.0, 1.0, pitch, min(layer + a.layers, TOP), name if name in ARTICULATIONS else "normal", self.bell == STOPPED,
                     "" if self.bell in (OPEN, STOPPED) else self.bell, **WAYS.get(name, {}))
 
     def note_on(self, pitch, velocity):

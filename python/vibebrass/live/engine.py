@@ -10,20 +10,9 @@ import numpy as np
 from ..acoustics.room_reverb import place
 from ..dsp.air_column import FS
 from ..dsp.brass_kernel import HOP
+from .limiter import Limiter
 from .player import LARGEST, LivePlayer, tables
 from .rate import Resampler
-
-KNEE = 0.7               # of full scale: above it the output bends instead of being cut
-
-
-def bend_peaks(x):
-    """Full scale is never passed. In place; returns how many samples were bent."""
-    high = np.abs(x) > KNEE
-    if not high.any():
-        return 0
-    y = x[high]
-    x[high] = np.sign(y) * (KNEE + (1 - KNEE) * np.tanh((np.abs(y) - KNEE) / (1 - KNEE)))
-    return int(high.sum())
 
 
 class Engine:
@@ -39,7 +28,7 @@ class Engine:
         self.queue, self.order = [], count()
         self.volume = self.reached = 1.0
         self.wet = self.wet_reached = 0.0
-        self.faults = self.bent = self.refused = 0
+        self.faults = self.limited = self.refused = 0
         self.failure = ""
         self.recent = deque(maxlen=8)                # articulations, mutes and refusals, for the display
         self.tables, self.player = tables(kit), None
@@ -53,7 +42,7 @@ class Engine:
         if before is not None:                       # after a fault: the controls stay where they are
             self.player.want.update(before.want)
             self.player.articulation, self.player.bell = before.articulation, before.bell
-        self.rate = Resampler(1, FS, self.fs)
+        self.rate, self.limiter = Resampler(1, FS, self.fs), Limiter(self.fs)
         self.kept = np.zeros(0)                      # sound beyond the last block: the player computes whole hops
         self.queue.clear()
 
@@ -141,7 +130,7 @@ class Engine:
             self.reverb.process(np.ascontiguousarray(x), wet)
             y = y + wet * np.linspace(self.wet_reached, self.wet, n)
             self.wet_reached = self.wet
-        self.bent += bend_peaks(y)
+        self.limited += self.limiter.process(y)
         out[:] = y.T
 
     @property

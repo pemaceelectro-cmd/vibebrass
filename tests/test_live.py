@@ -12,6 +12,7 @@ from vibebrass.calibration.bank import Bank, digests
 from vibebrass.dsp.air_column import FS
 from vibebrass.live import engine as engine_module
 from vibebrass.live.engine import Engine
+from vibebrass.live.limiter import Limiter
 from vibebrass.live.kit import ARTICULATIONS, load
 from vibebrass.live.midi import CONTROLS, Mapping, Translator, usual_switches
 from vibebrass.live.player import LivePlayer, tables
@@ -207,6 +208,21 @@ def test_the_breath_is_medium_until_it_moves(kits):
     assert level(back, 0.7, 1.0) == pytest.approx(level(x, 0.5, 0.75), abs=1.0)
     silence, _ = live(kit, [(0, "control", "breath", 1.0)], 0.5)
     assert not silence.any()                                # the breath never starts a note
+
+
+def test_a_loud_sound_keeps_its_shape():
+    """The limiter makes it softer, just before the peaks and on both sides at once; below the ceiling it only delays."""
+    t = np.arange(48000) / 48000
+    wave = np.sin(2 * np.pi * 110 * t) * np.interp(t, [0, 0.3, 0.301, 0.6, 0.601, 1], [0.5, 0.5, 3, 3, 0.5, 0.5])
+    x, limiter = np.stack([wave, 0.5 * wave]), Limiter(48000)
+    out = x.copy()
+    softer = sum(limiter.process(part) for part in np.split(out, [100, 5000, 20000], axis=1))
+    late = len(limiter.gains)
+    assert np.allclose(out[:, late:14000], x[:, :14000 - late]) and np.abs(out).max() <= 0.97 + 1e-9 and softer > 14000
+    assert np.allclose(out[1], 0.5 * out[0])
+    held, whole = out[0, 20000 + late:28000], x[0, 20000:28000 - late]
+    assert np.sqrt(np.mean((held - whole * (held @ whole) / (whole @ whole)) ** 2)) < 0.01 * np.std(held)
+    assert np.allclose(out[0, -1000:], x[0, -1000 - late:-late], atol=0.05)
 
 
 def test_vibrato_is_off_until_it_is_asked_for(kits):

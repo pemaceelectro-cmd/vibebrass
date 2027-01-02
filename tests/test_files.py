@@ -10,7 +10,7 @@ from vibebrass.acoustics.scene import ROOMS
 from vibebrass.performance.stage import all_around, in_room
 from vibebrass.plugin import container, instrument_file
 from vibebrass.presets.fields import PresetError
-from vibebrass.presets.library import Library, text_of
+from vibebrass.presets.library import Library, check_envelope, text_of
 
 TRUMPET = container.FOLDER / "trumpet_bb.vbinst"
 
@@ -32,7 +32,7 @@ def test_presets_load_and_are_in_canonical_form(library):
 @pytest.mark.parametrize("path, value, message", [
     (("bore", "cup_volume_m3"), -1.0, "Cup volume"), (("bore", "bell_flare"), None, "missing"), (("lips", "tension"), "a lot", "number"),
     (("playing", "lowest"), 90, "above the highest"), (("playing", "lowest"), 51, "no fingering"), (("kind",), "keys", "not supported"),
-    (("playing", "levels_db"), [80, 86, 85, 98, 104], "must grow")])
+    (("playing", "levels_db"), [80, 86, 85, 98, 104, 110], "must grow")])
 def test_a_wrong_preset_is_refused(library, path, value, message):
     doc = library.load("instrument", "trumpet_bb")
     tree = doc["parameters"]
@@ -48,6 +48,13 @@ def test_a_preset_of_before_the_round_lips_is_as_it_was(library):
     assert library.build(doc).lips.roundness > 0
     del doc["parameters"]["lips"]["roundness_m"]
     assert library.build(doc).lips.roundness == 0
+
+
+def test_a_preset_of_before_fff_gets_it(library):
+    doc = library.load("instrument", "trumpet_bb")
+    whole = copy.deepcopy(doc)
+    del doc["parameters"]["playing"]["levels_db"][-1]
+    assert check_envelope(doc) == whole
 
 
 def test_saving_a_copy_but_never_over_the_factory(library):

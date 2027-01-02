@@ -29,6 +29,7 @@ RATE = 48000
 EACH = ("channel", "level", "articulation", "mute", "breath", "vibrato", "automatic", "rate", "brightness", "hand")
 WHOLE = ("volume", "bend", "human", "unison", "variation", "equal", "noise", "layout", "spacing", "hall", "room", "array", "back", "height")
 DRY = {"hall": 0, "human": 0, "variation": 0, "noise": -40, "equal": 0}
+FF = 0.6 + 0.4 * 2 / 3                  # of the breath
 CONTROLS = {"breath": "breath", "vibrato": "vibrato", "automatic": "automatic vibrato", "rate": "vibrato rate", "brightness": "brightness", "hand": "hand"}
 
 
@@ -269,13 +270,38 @@ def test_without_a_room_the_instruments_have_the_gains_of_python(play):
 
 @pytest.mark.parametrize("name, pitch", [("trumpet_bb", 54), ("horn_double", 56), ("trombone_bass", 36), ("tuba_bb", 46)])
 def test_loud_notes_keep_their_shape(play, name, pitch):
-    """At the usual volume nothing is limited, even without a room; far above, a loud note gets softer but is not distorted."""
-    full, loud, soft = (play([name], [(0.0, ("breath", 0), 1.0), (0.01, 0x90, pitch, 127)], 1.0, volume=v)[0] for v in (0, 12, -20))
+    """At the usual volume nothing is limited up to ff, even without a room; far above, a loud note gets softer but is not distorted."""
+    full, loud, soft = (play([name], [(0.0, ("breath", 0), FF), (0.01, 0x90, pitch, 127)], 1.0, volume=v)[0] for v in (0, 12, -20))
     assert 0.3 < np.abs(full).max() < 0.97 and np.allclose(full, 10 * soft, atol=1e-9)
     assert np.abs(10 ** 1.6 * soft).max() > 1.2 and np.abs(loud).max() <= 0.97 + 1e-9
     held, whole = (x[0, int(0.3 * RATE):].reshape(-1, RATE // 20) for x in (loud, soft))      # in each twentieth of a second, the same wave, smaller
     share = np.sum(held * whole, axis=1, keepdims=True) / np.sum(whole ** 2, axis=1, keepdims=True)
     assert 10 * np.log10(np.mean((held - share * whole) ** 2) / np.mean(held ** 2)) < -30
+
+
+@pytest.mark.parametrize("name", ["trumpet_bb", "horn_double", "trombone_tenor", "tuba_bb"])
+def test_the_end_of_the_breath_is_louder_than_ff(play, name):
+    _, instrument, _ = instrument_file.read(path(name))
+    for pitch in np.linspace(instrument.lowest + 3, instrument.highest - 3, 4).astype(int):
+        x, _ = play([name], [(0.0, ("breath", 0), FF), (0.01, 0x90, pitch, 100), (0.8, ("breath", 0), 1.0)], 1.6, volume=-20)
+        ff, fff = (x[0, int(a * RATE):int((a + 0.25) * RATE)] for a in (0.5, 1.3))
+        assert 20 * np.log10(np.std(fff) / np.std(ff)) == pytest.approx(6, abs=1)
+        assert abs(heard(x[0], instrument.frequency(pitch), 1.3, 1.55)) < 8
+
+
+def test_a_file_of_before_fff_stays_at_ff(built, tmp_path):
+    old = {k: np.array(v) if isinstance(v, np.ndarray) else v for k, v in container.read(path("trumpet_bb")).items() if k != "notes/sink"}
+    for k in ("pressure", "trim", "error_cents", "error_db", "centroid", "rise"):
+        old[f"notes/{k}"] = old[f"notes/{k}"][:, :5]
+    container.write(tmp_path / "old.vbinst", old)
+    with pytest.raises(container.FileError, match="stops at ff"):
+        instrument_file.read(tmp_path / "old.vbinst")
+    out = []
+    for file, breath in ((path("trumpet_bb"), FF), (tmp_path / "old.vbinst", FF), (tmp_path / "old.vbinst", 1.0)):
+        (tmp_path / "in").write_text(f"0 control breath {breath}\n4800 on 65 100\n14000 end")
+        built("play_performer", file, tmp_path / "in", tmp_path / "out", 0.5)
+        out.append(np.std(np.fromfile(tmp_path / "out")[-20000:]))
+    assert out[1] == pytest.approx(out[0], rel=0.05) and out[2] == pytest.approx(out[0], rel=0.05)
 
 
 def test_controllers(play):

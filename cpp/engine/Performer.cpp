@@ -57,7 +57,11 @@ bool slurs(Articulation x) {
   return x == Articulation::Normal || x == Articulation::Tenuto || x == Articulation::Flutter || x == Articulation::Fall || x == Articulation::Doit;
 }
 double smoothing(Control x) { return x == Control::Breath ? 0.012 : x == Control::Hand || x == Control::Bend ? 0.03 : 0.02; }
-double layerOf(double breath) { return kLayers * breath - 1; }
+/// Even steps up to mf, where the breath stays without a controller; larger ones from there to fff.
+double layerOf(double breath) {
+  constexpr double kMf = 2.0;
+  return breath <= kMediumBreath ? (kMf + 1) * breath / kMediumBreath - 1 : kMf + (kLayers - 1 - kMf) * (breath - kMediumBreath) / (1 - kMediumBreath);
+}
 
 /// Share of its way that the slide has made, t s after the middle. It leaves `out` s before, and is there `in` s after.
 double slidePath(double t, double out, double in) {
@@ -162,7 +166,7 @@ void Performer::panic() {
   if (sounds_) close(t_, kClosing);
 }
 
-Performer::Note Performer::noteOf(int pitch, double layer) const { return {pitch, std::min(layer + wayOf(articulation_).layers, 4.0), articulation_, mute_}; }
+Performer::Note Performer::noteOf(int pitch, double layer) const { return {pitch, std::min(layer + wayOf(articulation_).layers, kLayers - 1.0), articulation_, mute_}; }
 
 bool Performer::noteOn(int pitch, int velocity) {
   const Note note = noteOf(pitch, std::max(layerOf(want_[static_cast<int>(Control::Breath)]), 0.0));

@@ -13,7 +13,8 @@ from .mutes import NAMES as MUTE_NAMES
 # Semitones below the open tube -> valves, by number. The usual fingerings: 1 lowers by a tone, 2 by a semitone, 3 by a tone and a half.
 VALVES = ((), (2,), (1,), (1, 2), (2, 3), (1, 3), (1, 2, 3))
 HARMONICS = (2, 3, 4, 5, 6, 8, 9, 10)               # the 7th is too flat to be used
-LAYERS = ("pp", "p", "mf", "f", "ff")
+LAYERS = ("pp", "p", "mf", "f", "ff", "fff")
+FF = 4                                  # the rule of the lips goes up to there. Above, each note has its own
 
 
 class OutOfRange(ValueError):
@@ -42,9 +43,9 @@ class Lips:
 
     REFERENCE = 233.08
 
-    def settings(self, f, pressure, layer, lift=0.0):
-        """(frequency Hz, opening m, mass per area kg/m2). layer: 0 is pp, 4 is ff. lift: added to the share for a note that asks for it."""
-        own = f * (lift + self.ratio_soft + (self.ratio_loud - self.ratio_soft) * layer / (len(LAYERS) - 1))
+    def settings(self, f, pressure, layer, lift=0.0, sink=0.0):
+        """(frequency Hz, opening m, mass per area kg/m2). layer: 0 is pp, 4 is ff, 5 is fff. lift: added to the share for a note that asks for it. sink: taken from it at fff."""
+        own = f * (lift - sink * np.maximum(layer - FF, 0) + self.ratio_soft + (self.ratio_loud - self.ratio_soft) * np.minimum(layer, FF) / FF)
         mass = self.mass * (self.REFERENCE / f) ** self.mass_slope
         return own, self.tension * pressure / (mass * (2 * np.pi * own) ** 2), mass
 
@@ -61,7 +62,7 @@ class Instrument:
     a4: float = 440.0
     slide_use: float = 0.5              # share of the error of 1+3 and 1+2+3 that the player corrects with the slide of the third valve
     brassiness: float = 1.0             # 1: that of air
-    levels_db: tuple = (80.0, 86.0, 92.0, 98.0, 104.0)     # sound pressure at 1 m on the axis for each of LAYERS, in the middle of the range
+    levels_db: tuple = (80.0, 86.0, 92.0, 98.0, 104.0, 110.0)     # sound pressure at 1 m on the axis for each of LAYERS, in the middle of the range
     level_slope_db: float = 2.0         # per octave
     breath_noise: float = 0.02
     valve_noise_db: float = 48.0        # sound pressure at 1 m of a valve that lands

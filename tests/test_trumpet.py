@@ -39,12 +39,12 @@ def test_the_file_is_that_of_the_preset():
 
 @pytest.mark.parametrize("equal", [0.0, 1.0])
 def test_every_note_speaks_in_tune_at_every_dynamic(equal):
-    """The criterion of the project: E3 to C6, p to f, within 5 cents. Here also pp and ff, and the level."""
+    """The criterion of the project: E3 to C6, p to f, within 5 cents. Here also pp, ff and fff, and the level."""
     def one(item):
         pitch, layer = item
         x = play(Note(0, 0.8, pitch, layer), style=Style(equal=equal, life=0, breath_noise=0, valve_noise_db=-200))
         return cents(x, 0.45, 0.75, pitch, equal), measure.level_db(x[int(0.45 * FS):int(0.75 * FS)]) - TRUMPET.level_db(pitch, layer)
-    found = np.array(run(one, [(p, k) for p in TRUMPET.notes for k in range(5)]))
+    found = np.array(run(one, [(p, k) for p in TRUMPET.notes for k in range(6)]))
     assert np.max(np.abs(found[:, 0])) < 5 and np.max(np.abs(found[:, 1])) < 1.5
 
 
@@ -60,7 +60,7 @@ def test_loud_is_brighter():
     def one(item):
         x = play(Note(0, 0.8, *item))
         return measure.centroid(x[int(0.45 * FS):int(0.75 * FS)], FS)
-    found = np.array(run(one, [(p, k) for p in (52, 60, 70, 77) for k in range(5)])).reshape(4, 5)
+    found = np.array(run(one, [(p, k) for p in (52, 60, 70, 77) for k in range(6)])).reshape(4, 6)
     assert np.all(np.diff(found, axis=1) > 0) and np.all(found[:, 4] > 1.8 * found[:, 0])
 
 
@@ -176,7 +176,7 @@ def test_last_note_wins_and_the_one_before_comes_back():
 
 
 def test_breath_gives_the_level_and_does_not_start_notes():
-    assert layer_of_controller(0) == -1 and layer_of_controller(127) == 4
+    assert layer_of_controller(0) == -1 and layer_of_controller(127) == 5 and layer_of_controller(0.6 * 127) == pytest.approx(2)
     x = play(Note(0, 2.0, 70), breath=([0.0, 0.9, 1.0, 2.0], [3.0, 3.0, -1.0, -1.0]))
     assert measure.level_db(x[int(0.5 * FS):int(0.8 * FS)]) == pytest.approx(TRUMPET.level_db(70, 3), abs=1)
     assert np.max(np.abs(x[int(1.4 * FS):])) < 0.01 * np.max(np.abs(x))

@@ -23,7 +23,8 @@ enum class Articulation { Normal, Tenuto, Accent, Staccato, Staccatissimo, Flutt
 enum class Mute { Open, Straight, Cup, Harmon, Plunger, Stopped, Count };
 enum class Kind { Valved, Slide, Horn, Tuba };
 constexpr int kArticulations = static_cast<int>(Articulation::Count), kMutes = static_cast<int>(Mute::Count);
-constexpr int kLayers = 5;                             // pp, p, mf, f, ff
+constexpr int kLayers = 6;                             // pp, p, mf, f, ff, fff
+constexpr int kFf = 4;                                 // the rule of the lips goes up to there
 
 const char* nameOf(Articulation x);
 const char* nameOf(Mute x);
@@ -47,8 +48,8 @@ struct Lips {
   struct Setting {
     double frequency, opening, mass;
   };
-  /// lift: added to the share of the note at which the lips resonate.
-  Setting at(double f, double pressure, double layer, double lift = 0.0) const;
+  /// lift: added to the share of the note at which the lips resonate. sink: taken from it at fff.
+  Setting at(double f, double pressure, double layer, double lift = 0.0, double sink = 0.0) const;
 };
 
 class Instrument {
@@ -58,7 +59,7 @@ public:
   std::string id, name;
   Kind kind = Kind::Valved;
   int lowest = 0, highest = 0;
-  double loudest = 104.0;                              // dB at 1 m
+  double loudest = 104.0;                              // dB at 1 m, ff
   double breathNoise = 0.0, valveNoise = 0.0, slideNoise = 0.0;
   double unaided = 0.7;                                // share of the rise that is left once the tongue and the lips help
   Lips lips{};
@@ -97,7 +98,7 @@ public:
 private:
   struct Way {
     int note, harmonic, route, bare;
-    double natural, equal, lift, rise, slide, beyond;
+    double natural, equal, lift, sink, rise, slide, beyond;
     double logPressure[kLayers], trim[kLayers];
     bool speaks;
   };

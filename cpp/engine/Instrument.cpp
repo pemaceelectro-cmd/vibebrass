@@ -17,7 +17,7 @@ constexpr double kNearest = 40.0;                      // samples
 constexpr double kLeaveBuzz = 0.4, kApproachBuzz = 1.0, kHornApproachBuzz = 1.8;
 constexpr double kNoteLasts = 10.0;                    // s: the curves are those of a long note
 
-/// The dynamics are 0 to 4, one apart.
+/// The dynamics are 0 to 5, one apart.
 double between(const double (&y)[kLayers], double layer) {
   if (layer <= 0) return y[0];
   if (layer >= kLayers - 1) return y[kLayers - 1];
@@ -38,8 +38,8 @@ const char* nameOf(Mute x) {
   return names[static_cast<int>(x)];
 }
 
-Lips::Setting Lips::at(double f, double pressure, double layer, double lift) const {
-  const double own = f * (lift + soft + (loud - soft) * layer / (kLayers - 1)), heavy = mass * std::pow(kReference / f, slope), w = 2 * kPi * own;
+Lips::Setting Lips::at(double f, double pressure, double layer, double lift, double sink) const {
+  const double own = f * (lift - sink * std::max(layer - kFf, 0.0) + soft + (loud - soft) * std::min(layer, 1.0 * kFf) / kFf), heavy = mass * std::pow(kReference / f, slope), w = 2 * kPi * own;
   return {own, tension * pressure / (heavy * w * w), heavy};
 }
 
@@ -121,7 +121,11 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file) {
   // Ways to play.
   const auto notes = integers("notes/note"), mute = integers("notes/mute", notes.size()), fingering = integers("notes/fingering", 2 * notes.size());
   const auto opening = numbers("notes/opening", notes.size()), frequencies = numbers("notes/frequency", 2 * notes.size()), lift = numbers("notes/lift", notes.size());
-  const auto pressure = numbers("notes/pressure", kLayers * notes.size()), trim = numbers("notes/trim", kLayers * notes.size()), rise = numbers("notes/rise", kLayers * notes.size());
+  const auto pressure = numbers("notes/pressure"), trim = numbers("notes/trim", pressure.size()), rise = numbers("notes/rise", pressure.size());
+  const std::size_t layers = pressure.size() / notes.size();                             // files of before fff have 5: they stay at ff above it
+  if (layers * notes.size() != pressure.size() || (layers != kLayers && layers != kLayers - 1)) wrong("notes/pressure");
+  const auto sink = f.numbers("notes/sink");
+  if (layers == kLayers && sink.size() != notes.size()) wrong("notes/sink");
   const auto stopped = f.integers("notes/stopped");
   const auto slides = f.numbers("notes/slide"), beyond = f.numbers("notes/beyond");
   if (kind == Kind::Slide && (slides.size() != notes.size() || beyond.size() != notes.size())) wrong("notes/slide");
@@ -132,14 +136,15 @@ Instrument::Instrument(std::shared_ptr<const InstrumentFile> file) {
     Way w{};
     w.note = static_cast<int>(notes[r]), w.harmonic = static_cast<int>(fingering(r, 0)), w.route = static_cast<int>(fingering(r, 1));
     if (w.note < 0 || w.note > 127 || w.harmonic < 1 || w.route < 0 || static_cast<std::size_t>(w.route) >= routes || mute[r] < 0 || mute[r] > 4) wrong("notes/fingering");
-    w.natural = frequencies(r, 0), w.equal = frequencies(r, 1), w.lift = lift[r], w.rise = rise(r, 2);
+    w.natural = frequencies(r, 0), w.equal = frequencies(r, 1), w.lift = lift[r], w.sink = sink ? sink[r] : 0.0, w.rise = rise(r, 2);
     w.slide = slides ? slides[r] : 0.0, w.beyond = beyond ? beyond[r] : 0.0;
     w.speaks = true;
     for (std::size_t k = 0; k < kLayers; ++k) {
-      w.speaks = w.speaks && pressure(r, k) > 0.0;
-      w.trim[k] = trim(r, k);
+      const std::size_t from = std::min(k, layers - 1);
+      w.speaks = w.speaks && pressure(r, from) > 0.0;
+      w.trim[k] = trim(r, from);
     }
-    for (std::size_t k = 0; k < kLayers; ++k) w.logPressure[k] = w.speaks ? std::log(pressure(r, k)) : 0.0;
+    for (std::size_t k = 0; k < kLayers; ++k) w.logPressure[k] = w.speaks ? std::log(pressure(r, std::min(k, layers - 1))) : 0.0;
     const bool closed = kind == Kind::Horn && stopped[r];
     if (mute[r] == 0) {
       if (bare_ != static_cast<int>(r)) wrong("notes/mute");
@@ -182,7 +187,7 @@ Instrument::Target Instrument::plain(const Way& w, double layer, double cents, b
   // The way of the sound is that of the calibrated note, shorter by the change of pitch.
   const double shorter = between(w.trim, loud) + 1200 * std::log2(f / natural);
   const double tubeDelay = delay_[static_cast<std::size_t>(w.route)] + 2 * w.beyond * kEngineRate / kSoundSpeed + w.harmonic * kEngineRate / natural * (std::exp2(-shorter / 1200) - 1);
-  const auto s = lips.at(f * std::exp2((bends ? bend / 12 : 0.0) + beyond / 1200), std::max(pressure, 200.0), loud, w.lift);
+  const auto s = lips.at(f * std::exp2((bends ? bend / 12 : 0.0) + beyond / 1200), std::max(pressure, 200.0), loud, w.lift, w.sink);
   return {pressure, s.frequency, s.opening, s.mass, bends ? within(tubeDelay + tube, kShortest, kLongest) : tubeDelay};
 }
 

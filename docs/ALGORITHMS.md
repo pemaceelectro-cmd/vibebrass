@@ -44,11 +44,13 @@ The notes of TinySOL were recorded in a room and close to the bell, so a few dB 
 ## Calibration
 
 The lips follow one rule for every note (`Lips` in `model/instrument.py`): a mass that falls with the pitch, and a frequency that is 79 % of that
-of the note at pp and 72.5 % at ff. For each of the 33 notes and 5 dynamics, `calibration/notes.py` then finds two numbers: the pressure of
+of the note at pp and 72.5 % at ff. For each of the 33 notes and each dynamic, `calibration/notes.py` then finds two numbers: the pressure of
 the mouth that gives the wanted level, and `trim`, the small change of length that gives the wanted pitch.
 
 - Every trial starts from silence, and the note must also come when the lips rise to it from below, and when they come down from 2 % too high: a loud attack could throw a few high notes a semitone up. Five high notes (78 and 81 to 84) needed lips set 2 to 4 % higher for that.
 - Result, E3 to C6, pp to ff: pitch within 1 cent, level within 0.3 dB. Pressures from 1 to 6.9 kPa, trims from -62 to +31 cents.
+- **fff** is 6 dB above ff. The player blows about 1.4 times harder and, for most notes, lowers the lips by 0 to 2.5 % (`sink`): each note takes the first value that holds and
+  is reached by a slur, since none suits them all. It is sought after the others, from ff, and changes none of them. On all instruments every usual note without a mute reaches it, except one high note of horn 3 and one of horn 4, which are 2 dB short; with a cup or a harmon, a few notes are 2 to 4 dB short, and one harmon note of trumpet 1, one of tenor trombone 1 and a few places of the plunger stay at ff. The centre of the spectrum rises by 1.7 times. The breath controller goes in even steps to mf, at 60 %, then faster: ff is at 87 %, fff at the end. In scores, fff stays as it was, at the dynamic 4.
 - Median centre of the spectrum: 770 Hz at pp, 1060 Hz at mf, 2350 Hz at ff.
 - It takes 17 s.
 

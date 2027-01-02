@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..model.instrument import LAYERS
 from . import ensembles, instruments, microphones
 from .fields import PresetError, get
 
@@ -47,7 +48,16 @@ def check_envelope(doc):
         raise PresetError(f"the id {doc['id']!r} must be made of small letters, digits, - and _")
     if not isinstance(doc.get("parameters"), dict):
         raise PresetError("the preset has no parameters")
+    if doc["type"] == "instrument":
+        _with_fff(doc["parameters"].get("playing"))
     return doc
+
+
+def _with_fff(playing):
+    """A preset of before fff stopped at ff."""
+    levels = playing.get("levels_db") if isinstance(playing, dict) else None
+    if isinstance(levels, list) and len(levels) == len(LAYERS) - 1 and isinstance(levels[-1], (int, float)):
+        levels.append(levels[-1] + 6.0)
 
 
 def text_of(doc):
