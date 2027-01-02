@@ -38,7 +38,7 @@ A musician plays one note at a time: the last key wins. A key pressed while anot
 | Layout, spacing | Line, square, arc or two rows |
 | Room, microphones, their distance and height, room level | Four rooms, or none. The microphones are also dragged on the plan. At 0 dB the room has its real balance |
 | Bend | Semitones at the end of the pitch wheel, two at most. On a trombone it moves the slide, as far as it goes; elsewhere the lips bend the note, which is softer |
-| Volume | Of the output |
+| Volume | Of the output. At 0 dB the loudest notes stay under full scale, without a room too. Above, or with the levels up, a limiter makes the peaks softer, 1.5 ms ahead, instead of distorting them |
 
 A click on the value of a knob types it; a double click gives back the default. All of it can be automated. Controllers 120 and 123 to 127 stop every note of a channel, 121 puts the breath back in the middle.
 The line at the bottom shows the load and the notes that an instrument does not have, which are refused.
@@ -85,7 +85,7 @@ Your own exports can go to the folder of the instruments: removing VibeBrass lea
 | Folder | Content |
 |---|---|
 | `cpp/engine` | The musicians, the ensemble, the room. Standard C++17, no library |
-| `cpp/adapters` | `InstrumentFile.h` reads the file, `Library` finds and shares the instruments, `Settings.h` lists what can be set and its controllers, `Band` holds the threads apart |
+| `cpp/adapters` | `InstrumentFile.h` reads the file, `Library` finds and shares the instruments, `Settings.h` lists what can be set and its controllers, `Limiter.h` keeps the output under full scale, `Band` holds the threads apart |
 | `cpp/iplug2` | Parameters, sessions, window |
 | `cpp/tests`, `cpp/tools` | Programs that `tests/test_cpp.py` compiles and runs |
 

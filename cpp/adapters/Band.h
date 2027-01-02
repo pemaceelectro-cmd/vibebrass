@@ -13,6 +13,7 @@
 #include <mutex>
 #include <vector>
 
+#include "Limiter.h"
 #include "Settings.h"
 
 namespace vibebrass {
@@ -120,6 +121,7 @@ private:
 
   std::vector<Message> messages_;                                    // audio
   double reached_ = -1.0, smoothLoad_ = 0.0;                         // audio
+  Limiter limiter_;                                                  // audio; prepared while no block runs
   std::array<int, static_cast<std::size_t>(kChairs) + 1> heard_{};   // audio: channel of each chair, and the unison
 };
 

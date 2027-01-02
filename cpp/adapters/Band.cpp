@@ -11,14 +11,8 @@ namespace vibebrass {
 
 namespace {
 
-constexpr double kFull = 0.2;                          // rms of a note of 104 dB at 1 m, of full scale: its peaks are four to five times higher, and bend a little
+constexpr double kFull = 0.12;                         // rms of a note of 104 dB at 1 m, of full scale: its peaks are up to five times higher, and the limiter takes what passes
 constexpr double kLoudest = 104.0;                     // the same for all the instruments, which Placement balances
-constexpr double kKnee = 0.7;                          // of full scale: above it the output bends instead of being cut
-
-void bendPeaks(double* x, int frames) {
-  for (int i = 0; i < frames; ++i)
-    if (const double size = std::abs(x[i]); size > kKnee) x[i] = std::copysign(kKnee + (1.0 - kKnee) * std::tanh((size - kKnee) / (1.0 - kKnee)), x[i]);
-}
 
 bool controlOf(Each x, Control& what) {
   switch (x) {
@@ -77,7 +71,7 @@ std::unique_ptr<Band::Stage> Band::make(const Cast& cast, double rate, int longe
 }
 
 void Band::replace(std::unique_ptr<Stage> stage) {
-  latency_.store(stage ? static_cast<int>(std::lround(stage->ensemble.delay() * rate_)) : 0);
+  latency_.store((stage ? static_cast<int>(std::lround(stage->ensemble.delay() * rate_)) : 0) + limiter_.delay());
   newest_ = stage.get();
   silence_.store(!stage);
   delete next_.exchange(stage.release());              // one that the audio thread has not taken yet never plays
@@ -106,6 +100,7 @@ void Band::prepare(double rate, int longest) {
   auto stage = make(cast_, rate, longest, scene());
   rate_ = rate;
   longest_ = longest;
+  limiter_.prepare(rate);
   delete std::exchange(playing_, nullptr);             // made for other blocks; no block is running
   delete done_.exchange(nullptr);
   messages_.clear();
@@ -270,10 +265,8 @@ void Band::sound(Stage& stage, double* left, double* right, int frames, double f
   stage.ensemble.render(frames);
   stage.placement.process(stage.ensemble.out(), left, right, frames, decibels(get(Whole::RoomLevel)));
   const double gain = kFull / (2e-5 * std::pow(10.0, kLoudest / 20)) / std::sqrt(static_cast<double>(stage.size())), step = (to - from) / std::max(1, frames - 1);
-  for (double* x : {left, right}) {
+  for (double* x : {left, right})
     for (int i = 0; i < frames; ++i) x[i] *= gain * (from + step * i);
-    bendPeaks(x, frames);
-  }
 }
 
 void Band::render(Stage& stage, double* left, double* right, int frames) {
@@ -333,6 +326,7 @@ void Band::process(double* left, double* right, int frames) {
     }
     done_.store(leaving);
   }
+  limiter_.process(left, right, frames);
   if (!playing_) load_.store(smoothLoad_ = 0.0);
 }
 

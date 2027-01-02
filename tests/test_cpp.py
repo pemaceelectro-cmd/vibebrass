@@ -198,7 +198,7 @@ def moved(said):
 def test_any_rate_plays_in_tune(play, rate):
     x, said = play(["trumpet_bb"], [(0.05, 0x90, 70, 100)], 0.7, rate=rate)
     assert abs(heard(x[0], frequency("trumpet_bb", 70), rate=rate)) < 8 and "faults 0" in said
-    assert abs(int(re.search(r"latency (\d+)", said)[1]) / rate - (0 if rate == 96000 else 0.00025)) < 0.0003
+    assert abs(int(re.search(r"latency (\d+)", said)[1]) / rate - 0.0015 - (0 if rate == 96000 else 0.00025)) < 0.0003        # 1.5 ms: the limiter
 
 
 def test_the_size_of_the_blocks_changes_nothing(play):
@@ -265,6 +265,17 @@ def test_without_a_room_the_instruments_have_the_gains_of_python(play):
         x, _ = play([name], [(0.0, 0x90, pitch, 64)], 0.9)
         gains.append(measure.level_db(x[0, int(0.5 * RATE):]) - instrument.level_db(pitch, 2) - BELLS[kind].dry_db)
     assert np.ptp(gains) < 0.6, gains
+
+
+@pytest.mark.parametrize("name, pitch", [("trumpet_bb", 54), ("horn_double", 56), ("trombone_bass", 36), ("tuba_bb", 46)])
+def test_loud_notes_keep_their_shape(play, name, pitch):
+    """At the usual volume nothing is limited, even without a room; far above, a loud note gets softer but is not distorted."""
+    full, loud, soft = (play([name], [(0.0, ("breath", 0), 1.0), (0.01, 0x90, pitch, 127)], 1.0, volume=v)[0] for v in (0, 12, -20))
+    assert 0.3 < np.abs(full).max() < 0.97 and np.allclose(full, 10 * soft, atol=1e-9)
+    assert np.abs(10 ** 1.6 * soft).max() > 1.2 and np.abs(loud).max() <= 0.97 + 1e-9
+    held, whole = (x[0, int(0.3 * RATE):].reshape(-1, RATE // 20) for x in (loud, soft))      # in each twentieth of a second, the same wave, smaller
+    share = np.sum(held * whole, axis=1, keepdims=True) / np.sum(whole ** 2, axis=1, keepdims=True)
+    assert 10 * np.log10(np.mean((held - share * whole) ** 2) / np.mean(held ** 2)) < -30
 
 
 def test_controllers(play):

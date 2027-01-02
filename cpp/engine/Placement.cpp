@@ -8,7 +8,8 @@ namespace vibebrass {
 
 namespace {
 constexpr double kReference = 2.0;                     // m from the conductor, where the loudness is set
-constexpr double kHeadroom = 0.8;                      // of the loudness without a room: the reflections add up in peaks, which the output would bend
+constexpr double kHeadroom = 0.8;                      // in a room: the reflections add up in peaks
+constexpr double kDry = 0.5;                           // without one: the bells are heard on their axis, 5 to 7 dB louder than in a room
 constexpr double kChange = 0.05;                       // s
 constexpr double kSpread = 0.8;                        // of the way to each side: the players when there is no room
 constexpr double kNearest = 1.5, kDepth = 1.15, kWidest = 140.0;       // m to the first row; between rows, share of the spacing; degrees of an arc
@@ -127,6 +128,7 @@ std::unique_ptr<Placement::Place> Placement::make(const Scene& scene) const {
       const double where = widest > 1e-6 ? kSpread * all[k].x / widest : 0.0, a = (where + 1.0) * kPi / 4;
       out->pan[2 * k][0] = std::sqrt(2.0) * std::cos(a), out->pan[2 * k][1] = std::sqrt(2.0) * std::sin(a);
     }
+    out->gain = kDry;
     return out;
   }
   const HallShape& h = hall(scene.hall);
