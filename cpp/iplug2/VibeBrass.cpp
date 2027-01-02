@@ -470,7 +470,7 @@ void VibeBrass::Layout(IGraphics* graphics) {
     graphics->AttachControl(knob);
     own_.emplace_back(knob, x);
   };
-  own(Each::Breath, "Breath", "How loud the musician plays, from pp to ff (breath controller). It does not start the notes. Without a controller it stays where the knob is.");
+  own(Each::Breath, "Breath", "How loud the musician plays, from pp to fff (breath controller). It does not start the notes. Without a controller it stays where the knob is.");
   own(Each::Vibrato, "Vibrato", "Depth (mod wheel)");
   own(Each::AutoVibrato, "Auto vib.", "A vibrato that comes by itself on the long notes");
   own(Each::VibratoRate, "Vib. rate", "Half way: the usual rate");

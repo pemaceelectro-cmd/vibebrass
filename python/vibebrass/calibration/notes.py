@@ -19,7 +19,7 @@ from ..dsp import brass_kernel as kernel
 from ..dsp.air_column import FS
 from ..dsp.voice import Voice
 from ..model.bore import C
-from ..model.instrument import LAYERS
+from ..model.instrument import FF, LAYERS
 from . import measure
 
 HELD = 0.3                              # s, the end of a trial, which is measured
@@ -35,6 +35,9 @@ MUTED_LIFTS = (0.0, -0.02, 0.02, -0.03, 0.01, 0.03, 0.04, 0.06, -0.01, 0.05, 0.0
 WORST_CENTS, WORST_DB, LARGEST_TRIM, LARGEST_STEP = 3.0, 1.0, 120.0, 60.0     # a note beyond these is on another harmonic, or does not hold
 
 
+SOFTER = (0.0, 2.0, 4.0)                 # dB: what fff may lack where the lips would jump to another harmonic
+FFF_SLUR_CENTS = 20.0
+SINKS = (0.01, 0.005, 0.015, 0.02, 0.0, 0.025)           # of the lips from ff to fff, tried in turn: around 0.01 the tube needs no other length
 CHOKED_DB = -11.0                       # a closed plunger takes less than this away from the level
 MUTED_TRIM = -45.0                      # cents, against the open note: where the search starts
 SHORTER_TRIM = 60.0                     # cents: a muted note that needs its tube so much shorter than the open one is on another harmonic
@@ -55,6 +58,7 @@ class Calibration:
     centroid: np.ndarray                # Hz
     rise: np.ndarray                    # s
     lift: np.ndarray                    # [row], added to the share of the lips
+    sink: np.ndarray                    # [row], taken from it at fff
 
 
 def homeward_delay(instrument, row, frequency, trim):
@@ -85,9 +89,9 @@ def play(instrument, row, layer, pressure, trim, seconds=None, **kw):
     return voice.render(*held_controls(instrument, row, layer, pressure, trim, seconds or instrument.settling, **kw))
 
 
-def _search(instrument, row, layer, pressure, trim, equal=0.0, lift=0.0, same_breath=False):
-    """Best setting found: (pressure, trim, cents, dB, centroid, rise). same_breath: the pressure is given."""
-    f, wanted = _frequency(instrument, row, equal), instrument.level_db(instrument.ways[row][0], layer, row)
+def _search(instrument, row, layer, pressure, trim, equal=0.0, lift=0.0, same_breath=False, softer=0.0):
+    """Best setting found: (pressure, trim, cents, dB, centroid, rise). same_breath: the pressure is given. softer: dB off the level."""
+    f, wanted = _frequency(instrument, row, equal), instrument.level_db(instrument.ways[row][0], layer, row) - softer
     best, slope = None, 20.0            # dB per decade of pressure
     past = None
     for _ in range(TRIALS):
@@ -153,8 +157,38 @@ def _lifts_for(instrument, first, most):
     return (*first, *(lift for lift in usual if lift not in first), *(lift + d for lift in first for d in (0.005, 0.010)))[:most]
 
 
+def _louder(instrument, row, ff, lift, bare=None):
+    """(settings of fff, sink), from those of ff: as loud as the note allows. bare: (ff, fff, sink) of the same way without a mute. A note that cannot be louder stays at ff."""
+    plunger = bare is not None and len(instrument.mutes[instrument.fitting(instrument.ways[row][2])[0]].openings) > 1
+    missed = max(_off_after_slur(instrument, row, FF, ff, lift, other) for other in (0.9, TOO_HIGH))
+    first = (bare[2],) if bare else ()
+    sinks = (*first, *(s for s in SINKS if s not in first))
+    if instrument.bare(row)[0] >= len(instrument.notes) and not instrument.stopped(instrument.ways[row][2]):
+        sinks = sinks[:3]               # only a glissando needs it
+    for softer in SOFTER[:1] if plunger else SOFTER:
+        start, trim = ff[0] * bare[1][0] / bare[0][0] if plunger else ff[0] * 1.4 * 10 ** (-softer / 30), ff[1]
+        for sink in sinks:
+            own = lift - sink
+            found = _search(instrument, row, FF + 1, start, trim, lift=own, same_breath=plunger, softer=softer)
+            if found and found[0] > ff[0] and abs(found[2]) < WORST_CENTS and (plunger or abs(found[3]) < WORST_DB) and abs(found[1] - ff[1]) < LARGEST_STEP \
+                    and max(_off_after_slur(instrument, row, FF + 1, found, own, other) for other in (0.9, TOO_HIGH)) < max(FFF_SLUR_CENTS, missed):
+                return (*found[:3], found[3] - softer, *found[4:]), sink
+    short = instrument.level_db(instrument.ways[row][0], FF + 1, row) - instrument.level_db(instrument.ways[row][0], FF, row)
+    return (*ff[:3], ff[3] - (not plunger) * short, *ff[4:]), 0.0
+
+
 def settle(instrument, row, layers=range(len(LAYERS)), bare=None):
-    """(settings of each layer, lift) of one way, or None if it does not speak. bare: what this gave for the same way without a mute."""
+    """(settings of each layer, lift, sink) of one way, or None if it does not speak. bare: what this gave for the same way without a mute.
+    All but fff decide how the lips are set."""
+    layers = list(layers)
+    found = _settle(instrument, row, [k for k in layers if k <= FF], bare)
+    if not found or layers[-1] <= FF:
+        return found and (*found, 0.0)
+    top, sink = _louder(instrument, row, found[0][-1], found[1], bare and (*bare[0][-2:], bare[2]))
+    return [*found[0], top], found[1], sink
+
+
+def _settle(instrument, row, layers, bare):
     start, first = (bare[0], (bare[1],)) if bare else (None, ())
     near = []
     other = bool(bare) and instrument.bare(row)[0] >= len(instrument.notes)       # a way that only a glissando needs
@@ -175,7 +209,8 @@ def settle(instrument, row, layers=range(len(LAYERS)), bare=None):
 
 def calibrate(instrument, tell=None, workers=None, notes=None, layers=range(len(LAYERS)), known=None, again=None):
     """`Calibration` of the instrument, of all its ways or of the usual ones of `notes`. tell: called with a text and a share from 0 to 1.
-    known: a calibration of the same instrument, which is kept, except for the mutes named in `again`: all of them by default."""
+    known: a calibration of the same instrument, which is kept, except for the mutes named in `again`: all of them by default.
+    If it stops at ff, fff is added."""
     rows, layers = list(range(len(instrument.ways))) if notes is None else [n - instrument.lowest for n in notes], list(layers)
     instrument.air                      # computed once, before the threads
 
@@ -183,24 +218,30 @@ def calibrate(instrument, tell=None, workers=None, notes=None, layers=range(len(
         bare, fitting = instrument.bare(row)
         name = instrument.fittings[fitting][0]
         if known is not None and not (name if again is None else name in again):
-            return [tuple(float(getattr(known, f.name)[row, layer]) for f in fields(Calibration)[:6]) for layer in layers], float(known.lift[row])
+            had, lift = known.pressure.shape[1], float(known.lift[row])
+            sink = float(known.sink[row]) if had == len(LAYERS) else 0.0
+            kept = [tuple(float(getattr(known, f.name)[row, layer]) for f in fields(Calibration)[:6]) for layer in layers if layer < had]
+            if len(kept) < len(layers):                 # of before fff
+                top, sink = _louder(instrument, row, kept[-1], lift, (*done[bare][0][-2:], done[bare][2]) if fitting else None) if kept[-1][0] else (SILENT, 0.0)
+                kept.append(top)
+            return kept, lift, sink
         if fitting and not done[bare][0][0][0]:
-            return done[bare][0], 0.0
+            return done[bare][0], 0.0, 0.0
         found = settle(instrument, row, layers, done[bare] if fitting else None)
         if found is None:
             if row >= len(instrument.notes):
-                return [SILENT] * len(layers), 0.0       # another way of a note, which will not be used
+                return [SILENT] * len(layers), 0.0, 0.0       # another way of a note, which will not be used
             raise CalibrationError(f"{instrument.name}: note {instrument.ways[row][0]} does not speak at every dynamic")
         return found
 
-    out, lifts, done = [], [], {}
+    out, lips, done = [], [], {}
     with ThreadPoolExecutor(workers or os.cpu_count()) as pool:
         for part in ([row for row in rows if not instrument.bare(row)[1]], [row for row in rows if instrument.bare(row)[1]]):
-            for row, (settings, lift) in zip(part, pool.map(one, part)):
+            for row, (settings, *lip) in zip(part, pool.map(one, part)):
                 out.append(settings)
-                lifts.append(lift)
-                done[row] = settings, lift
+                lips.append(lip)
+                done[row] = settings, *lip
                 if tell:
                     tell(f"note {instrument.ways[row][0]}", len(out) / len(rows))
     x = np.array(out)
-    return Calibration(*(x[:, :, k] for k in range(6)), np.array(lifts))
+    return Calibration(*(x[:, :, k] for k in range(6)), *np.array(lips).T)

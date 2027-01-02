@@ -190,7 +190,7 @@ class Note:
     start: float                        # s
     duration: float                     # s
     pitch: int                          # MIDI note, as it sounds
-    layer: float = 2.0                  # 0 is pp, 1 p, 2 mf, 3 f, 4 ff
+    layer: float = 2.0                  # 0 is pp, 1 p, 2 mf, 3 f, 4 ff, 5 fff
     articulation: str = "normal"
     stopped: bool = False               # by the hand in the bell: only on a horn
     mute: str = ""                      # straight, cup, harmon or plunger, among those of the instrument. The time to put it in is up to the caller
@@ -226,9 +226,13 @@ class Style:
     seed: int = 1
 
 
+MEDIUM = 0.6                            # of the breath: mf, where it stays until its controller moves
+
+
 def layer_of_controller(value):
-    """MIDI value of the breath, or velocity, 0 to 127 -> layer; -1 is silence."""
-    return (TOP + 1) * np.asarray(value, float) / 127 - 1
+    """MIDI value of the breath, 0 to 127 -> layer; -1 is silence. Even steps up to mf, larger ones from there to fff."""
+    breath = np.asarray(value, float) / 127
+    return np.where(breath <= MEDIUM, 3 * breath / MEDIUM - 1, 2 + (TOP - 2) * (breath - MEDIUM) / (1 - MEDIUM))
 
 
 @dataclass(frozen=True)
@@ -528,13 +532,13 @@ class Player:
         pressure = np.exp(self._table(np.log(c.pressure[row:row + 1]), 0, loud)) * np.clip(1 + layer, 0, 1)    # below pp, down to nothing
         shift = 2 ** (cents / 1200)
         f = i.frequency(pitch, self.style.equal, row) * shift
-        own, opening, mass = i.lips.settings(f * 2 ** (beyond / 1200), np.maximum(pressure, 200.0), loud, c.lift[row])
+        own, opening, mass = i.lips.settings(f * 2 ** (beyond / 1200), np.maximum(pressure, 200.0), loud, c.lift[row], c.sink[row])
         trim = self._table(c.trim, row, loud)
         natural = i.frequency(pitch, 0.0, row)
         # The way of the sound is that of the calibrated note, shorter by the change of pitch.
         delay = homeward_delay(i, row, natural, trim + 1200 * np.log2(f / natural))
         if np.any(bend):
-            own, opening, mass = i.lips.settings(f * 2 ** (bend / 12), np.maximum(pressure, 200.0), loud, c.lift[row])
+            own, opening, mass = i.lips.settings(f * 2 ** (bend / 12), np.maximum(pressure, 200.0), loud, c.lift[row], c.sink[row])
             delay = np.clip(delay + tube, SHORTEST, LONGEST)
         return pressure, own, opening, mass, delay
 

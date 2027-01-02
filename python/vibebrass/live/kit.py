@@ -4,10 +4,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..audition import STOPPED
+from ..model.instrument import FF
 
 ARTICULATIONS = ("normal", "tenuto", "accent", "staccato", "staccatissimo", "flutter", "scoop", "rip", "fall", "doit")
 OPEN = "open"
-LOUDEST = 0.2                # rms of the loudest note, of full scale: its peaks are four to five times higher, and bend a little
+LOUD = 0.12                  # rms of a note at ff, of full scale, as in the plug-in: its peaks are four to five times higher, and fff adds 6 dB
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,7 @@ class Kit:
     @property
     def gain(self):
         """From Pa to full scale."""
-        return LOUDEST / (2e-5 * 10 ** (self.instrument.levels_db[-1] / 20))
+        return LOUD / (2e-5 * 10 ** (self.instrument.levels_db[FF] / 20))
 
     @property
     def controls(self):

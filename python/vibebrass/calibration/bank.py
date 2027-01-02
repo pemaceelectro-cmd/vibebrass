@@ -93,14 +93,14 @@ class Bank:
         values = np.stack([getattr(calibration, n) for n in TABLES[:6]], -1)
         for row, way in enumerate(instrument.ways):
             key = known[instrument.fitting(way[2])[0]]
-            self.found.setdefault(key, {})[_way(instrument, row)] = values[row], float(calibration.lift[row])
+            self.found.setdefault(key, {})[_way(instrument, row)] = values[row], (float(calibration.lift[row]), float(calibration.sink[row]))
         self.airs[tuple(sorted(known.values()))] = instrument.air
 
     def _path(self, key):
         return self.folder / f"{_digest(self.engine, key)}.npz"
 
     def _table(self, key, open_):
-        """{way: (settings [layer, 6], lift)}."""
+        """{way: (settings [layer, 6], (lift, sink))}."""
         if key not in self.found and open_ in self._given():
             self._read_given(open_)
         if key not in self.found:
@@ -110,7 +110,7 @@ class Bank:
     def _load(self, key):
         try:
             with np.load(self._path(key)) as kept:
-                return {tuple(map(int, way)): (value, float(lift)) for way, value, lift in zip(kept["ways"], kept["values"], kept["lifts"], strict=True)
+                return {tuple(map(int, way)): (value, tuple(map(float, lips))) for way, value, lips in zip(kept["ways"], kept["values"], kept["lips"], strict=True)
                         if value.shape == (len(LAYERS), 6)}
         except Exception:                                   # noqa: BLE001  nothing there, or a damaged file: it is made again
             return {}
@@ -122,7 +122,7 @@ class Bank:
         temporary = path.with_name(f".{path.stem}.{os.getpid()}.npz")
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            np.savez(temporary, ways=np.array(list(table)), values=np.array([v for v, _ in table.values()]), lifts=np.array([x for _, x in table.values()]))
+            np.savez(temporary, ways=np.array(list(table)), values=np.array([v for v, _ in table.values()]), lips=np.array([x for _, x in table.values()]))
             os.replace(temporary, path)
         except OSError:
             temporary.unlink(missing_ok=True)
@@ -167,12 +167,12 @@ class Bank:
         if missing:
             self._find(instrument, missing, keys, tell, workers)
         size = len(instrument.ways)
-        values, lifts, silent = np.zeros((size, len(LAYERS), 6)), np.zeros(size), set()
+        values, lips, silent = np.zeros((size, len(LAYERS), 6)), np.zeros((size, 2)), set()
         for row in rows:
-            values[row], lifts[row] = table[row][_way(instrument, row)]
+            values[row], lips[row] = table[row][_way(instrument, row)]
             if values[row, :, 0].min() <= 0 and instrument.bare(row)[0] < usual:
                 silent.add((instrument.ways[row][0], instrument.fitting(instrument.ways[row][2])[0]))
-        return Ready(instrument, Calibration(*(values[:, :, k] for k in range(6)), lifts), tuple(sorted(silent)))
+        return Ready(instrument, Calibration(*(values[:, :, k] for k in range(6)), *lips.T), tuple(sorted(silent)))
 
     def _find(self, instrument, rows, keys, tell, workers):
         def name(row):
@@ -182,10 +182,10 @@ class Bank:
             bare, fitting = instrument.bare(row)
             before = None
             if fitting:
-                values, lift = self.found[keys[""]][_way(instrument, bare)]
+                values, lips = self.found[keys[""]][_way(instrument, bare)]
                 if values[:, 0].min() <= 0:
                     return None
-                before = [tuple(v) for v in values], lift
+                before = [tuple(v) for v in values], *lips
             return settle(instrument, row, bare=before)
 
         done, count = 0, len(rows)
@@ -198,8 +198,8 @@ class Bank:
                         finished, _ = wait(waiting, return_when=FIRST_COMPLETED)
                         for job in finished:
                             row, found = waiting.pop(job), job.result()
-                            settings, lift = found or ([SILENT] * len(LAYERS), 0.0)
-                            self.found[keys[name(row)]][_way(instrument, row)] = np.array(settings, float), float(lift)
+                            settings, *lips = found or ([SILENT] * len(LAYERS), 0.0, 0.0)
+                            self.found[keys[name(row)]][_way(instrument, row)] = np.array(settings, float), tuple(map(float, lips))
                             done += 1
                         tell(Step(f"{done} of {count} notes calibrated", done / count))
                     for key in {keys[name(row)] for row in part}:

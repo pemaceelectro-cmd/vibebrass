@@ -12,7 +12,7 @@ It needs neither Python nor the presets, and the Python program never uses its e
    No two players have the same horn: the list has Horn 1 to 4, Trumpet 1 to 3, Tenor trombone 1 and 2, which differ in timbre and a little in pitch. The ensembles use them; a session made before keeps its instruments.
 3. Send each musician its MIDI channel. Those who share a channel play in unison, and *Unison* makes everyone play what the first musician is given, each in the octave that suits the instrument.
 
-"Export to plug-in…" in the Play tab of the editor writes your own instrument, calibrated and ready to play. **Files that were exported before the plug-in existed must be exported again**: it refuses them, because they lack what it cannot read in a preset.
+"Export to plug-in…" in the Play tab of the editor writes your own instrument, calibrated and ready to play. **Files that were exported before the plug-in existed must be exported again**: it refuses them, because they lack what it cannot read in a preset. Files of before fff play, but the end of the breath is then ff: export them again to play louder.
 
 A musician plays one note at a time: the last key wins. A key pressed while another is held slurs.
 
@@ -20,7 +20,7 @@ A musician plays one note at a time: the last key wins. A key pressed while anot
 |---|---|---|
 | Channel | | 1 to 16, or all |
 | Articulation, mute | Silent keys, green on the keyboard of the window | For the trumpet from C2, below its notes; for the others from a C above them: normal, tenuto, accent, staccato, staccatissimo, flutter, scoop, rip, fall, doit, then the mutes of the instrument, and the stopped notes of the horn |
-| Breath | 2 | From pp to ff. It does not start the notes. Without a controller it stays where the knob is, in the middle at first |
+| Breath | 2 | From pp to fff; mf is at 60 %, ff at 87 %. It does not start the notes. Without a controller it stays where the knob is, in the middle at first |
 | Vibrato, its rate | 1 and 76 | None at first |
 | Auto vib. | | A vibrato that comes by itself on the long notes |
 | Brightness | 74 | Dark to bright at the same loudness |
@@ -38,7 +38,7 @@ A musician plays one note at a time: the last key wins. A key pressed while anot
 | Layout, spacing | Line, square, arc or two rows |
 | Room, microphones, their distance and height, room level | Four rooms, or none. The microphones are also dragged on the plan. At 0 dB the room has its real balance |
 | Bend | Semitones at the end of the pitch wheel, two at most. On a trombone it moves the slide, as far as it goes; elsewhere the lips bend the note, which is softer |
-| Volume | Of the output. At 0 dB the loudest notes stay under full scale, without a room too. Above, or with the levels up, a limiter makes the peaks softer, 1.5 ms ahead, instead of distorting them |
+| Volume | Of the output. At 0 dB one musician stays under full scale up to ff, without a room too. Above, with the levels up, or for the peaks of fff and of several musicians, a limiter makes the peaks softer, 1.5 ms ahead, instead of distorting them |
 
 A click on the value of a knob types it; a double click gives back the default. All of it can be automated. Controllers 120 and 123 to 127 stop every note of a channel, 121 puts the breath back in the middle.
 The line at the bottom shows the load and the notes that an instrument does not have, which are refused.

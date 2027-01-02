@@ -299,7 +299,7 @@ class Server:
                "late": p.late, "peak": p.peak, "notes": [self.notes.popleft() for _ in range(len(self.notes))]}
         p.top = p.peak = 0.0
         if e is not None:
-            out.update(sounding=e.sounding, refused=e.refused, faults=e.faults, failure=e.failure, bent=e.bent,
+            out.update(sounding=e.sounding, refused=e.refused, faults=e.faults, failure=e.failure, limited=e.limited,
                        recent=[e.recent.popleft() for _ in range(len(e.recent))])
         t = self.translator
         if t is not None and t.learned:

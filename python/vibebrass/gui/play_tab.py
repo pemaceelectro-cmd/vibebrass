@@ -22,7 +22,7 @@ KEYS = {"a": 0, "q": 0, "w": 1, "z": 1, "s": 2, "e": 3, "d": 4, "f": 5, "t": 6, 
 SWITCHED = ("automatic vibrato",)          # on or off
 START = {"breath": 0.6, "vibrato rate": 0.5, "brightness": 0.5}
 HELP = {
-    "breath": "How loud the player blows, from silence to ff. It stays at a medium breath, mf, until it is moved here or by its controller. "
+    "breath": "How loud the player blows, from silence to fff. It stays at a medium breath, mf, until it is moved here or by its controller. "
               "It never starts a note: the keys do. Their velocity sets the attack.",
     "vibrato": "Depth.",
     "automatic vibrato": "On long notes, after a moment.",

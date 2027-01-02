@@ -46,7 +46,7 @@ PLAYING = (
     Field(("playing", "slide_use"), "Third slide", "%", 0.0, 1.0, 100.0,
           help="Share of the error of the fingerings 1+3 and 1+2+3 that the player corrects."),
     Field(("playing", "level_slope_db"), "Louder in the high notes", "dB per octave", -12.0, 12.0),
-    *(Field(("playing", "levels_db", k), f"Level at 1 m, {name}", "dB", 50.0, 120.0) for k, name in enumerate(LAYERS)),
+    *(Field(("playing", "levels_db", k), f"Level at 1 m, {name}", "dB", 50.0, 130.0) for k, name in enumerate(LAYERS)),
 )
 SOUND = (
     Field(("sound", "brassiness"), "Brassiness", "%", 0.0, 2.0, 100.0, help="How much the wave gets steeper in the tube. 100 % is that of air."),
@@ -153,7 +153,7 @@ def build(doc):
     if play["lowest"] > play["highest"]:
         raise PresetError("the lowest note is above the highest one")
     if any(b <= a for a, b in zip(play["levels_db"], play["levels_db"][1:])):
-        raise PresetError("the levels must grow from pp to ff")
+        raise PresetError("the levels must grow from pp to fff")
 
     def values(group):
         return {_plain(f.path[-1]): int(get(p, f.path)) if f.kind == "note" else float(get(p, f.path)) for f in group if get(p, f.path) is not None}

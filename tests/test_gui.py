@@ -656,7 +656,7 @@ def test_controls_learn_and_typed_controllers(app, live):
     live._typed("control", "breath")
     assert remote.asked[-1] == ("assign", "control", "breath", 11) and "0 to 119" in app.status.cget("text")
     remote.pending.append({"what": "status", "playing": True, "load": 0.3, "top": 0.5, "xruns": 2, "late": 0, "peak": 0.1, "sounding": True, "refused": 1,
-                           "faults": 0, "failure": "", "bent": 0, "recent": [("refused", 30)],
+                           "faults": 0, "failure": "", "limited": 0, "recent": [("refused", 30)],
                            "notes": [("control", "breath", 0.2), ("on", 69, 80), ("articulation", "fall")]})
     count = len(remote.asked)
     live._poll()

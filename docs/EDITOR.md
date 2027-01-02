@@ -39,7 +39,7 @@ The instrument of the first tab, under a MIDI keyboard, the mouse or the keys of
 
 | Control | Controller | |
 |---|---|---|
-| Breath | 2 | From silence to ff. **At a medium breath, mf, until it moves.** It never starts a note; the velocity sets the attack |
+| Breath | 2 | From silence to fff; ff is at 87 %. **At a medium breath, mf, until it moves.** It never starts a note; the velocity sets the attack |
 | Vibrato | 1 | Depth, none at first |
 | Automatic vibrato | none | On long notes |
 | Vibrato rate | 76 | |
